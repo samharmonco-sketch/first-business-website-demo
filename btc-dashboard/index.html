@@ -144,7 +144,8 @@ const ex = {
   bitstamp: {
     candles: async (g) => (await getJSON(`https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=${g}&limit=1000`)).data.ohlc
       .map(r => ({t:r.timestamp*1000,o:+r.open,h:+r.high,l:+r.low,c:+r.close})),
-    ticker: async () => +(await getJSON('https://www.bitstamp.net/api/v2/ticker/btcusd/')).last,
+    // Bitstamp's /ticker endpoint blocks browsers (no CORS header); its 1-minute OHLC endpoint allows them.
+    ticker: async () => +(await getJSON('https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=60&limit=1')).data.ohlc.at(-1).close,
   },
 };
 
@@ -217,7 +218,9 @@ function sigmaPerMin() {
 const market = { ok: false };
 async function pollMarket() {
   try {
-    const j = await getJSON('https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=KXBTC15M&status=open&limit=10');
+    // Kalshi blocks browsers (no CORS header), so read it through server.py when the page is served by it.
+    if (location.protocol === 'file:') throw 0;
+    const j = await getJSON('/api/kalshi/markets?series_ticker=KXBTC15M&status=open&limit=10');
     const now = Date.now();
     const m = (j.markets || []).filter(m => Date.parse(m.close_time) > now).sort((a,b) => Date.parse(a.close_time) - Date.parse(b.close_time))[0];
     if (!m) throw 0;
@@ -244,7 +247,8 @@ function updateSide() {
     $('oddsNote').textContent = `Live market prices for ${market.ticker}. BTC price is a stand-in median of three exchanges, not the official settlement index. Read-only; no orders are placed.`;
   } else { const z = Math.log(p / target) / (sigmaPerMin() * Math.sqrt(Math.max(left, 1000) / 60000));
     up = Math.min(.999, Math.max(.001, normCdf(z)));
-    $('oddsNote').textContent = 'Market prices unavailable, so these odds are a simple volatility-model estimate of BTC closing above the price to beat. Not financial advice.'; }
+    $('oddsNote').textContent = (location.protocol === 'file:' ? 'Live market odds need the local server (run server.py). Until then, these' : 'Market prices unavailable, so these')
+      + ' odds are a simple volatility-model estimate of BTC closing above the price to beat. Not financial advice.'; }
   $('upOdds').textContent = (up*100).toFixed(1) + '¢'; $('downOdds').textContent = ((1-up)*100).toFixed(1) + '¢';
   $('srcDot').className = 'dot' + (state.simulated ? ' sim' : '');
   $('srcLabel').textContent = state.simulated ? 'SIMULATED DATA (exchanges unreachable)' : 'LIVE · ' + state.sources.join(', ').toUpperCase();
