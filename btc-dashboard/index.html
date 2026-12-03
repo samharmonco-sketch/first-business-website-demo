@@ -353,6 +353,16 @@ function drawStage(time) {
     if (i === ks.length-1) cur = proj(...pos(u));
   });
   items.sort((p,q)=>q.a[2]-p.a[2]);
+  // Keep every spike inside the spiral area: if any would cross the divider (or the top label),
+  // shrink all spikes by the same factor so proportions stay intact. Shrink instantly, grow back slowly
+  // so the size doesn't flicker as the ring turns.
+  const limTop = 22, limBot = splitY - 10; let fit1 = 1;
+  for (const it of items) { const dy = it.b[1] - it.a[1];
+    if (it.b[1] > limBot && dy > 0) fit1 = Math.min(fit1, Math.max(0, limBot - it.a[1]) / dy);
+    if (it.b[1] < limTop && dy < 0) fit1 = Math.min(fit1, Math.max(0, it.a[1] - limTop) / -dy); }
+  view.spikeFit = Math.min(fit1, (view.spikeFit ?? fit1) + .002);
+  for (const it of items) { const f = view.spikeFit;
+    it.b = [it.a[0] + (it.b[0]-it.a[0])*f, it.a[1] + (it.b[1]-it.a[1])*f, it.b[2], it.b[3]]; }
   for (const it of items) { const depth = it.a[2] < 0 ? 1 : .5;
     const col = spikeColor(it.ret, (it.s ? .55 : .9) * depth);
     ctx.strokeStyle = col; ctx.lineWidth = it.s ? .7 : 1.1;
