@@ -5,45 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalshi Brain // KXBTC15M</title>
 <style>
+  /* One design unit: 1px at 1920×1080, scaled down evenly on smaller screens (whichever of width/height is tighter). */
   :root{
-    --bg:#0b0e11; --panel:#12171b; --card:#161c21; --line:#222b31; --dim:#66757e; --text:#c9d4d9;
+    --u: clamp(0.62px, min(0.05208vw, 0.09259vh), 1.25px);
+    --bg:#0a0d10; --panel:#11161a; --card:#151b20; --line:#1f282e; --line2:#2a353c;
+    --dim:#6b7a83; --mid:#9aa7ad; --text:#d3dde1;
     --teal:#4fe0c0; --green:#3ddc84; --red:#ff4d5e; --amber:#ffb627; --yellow:#ffd23f;
+    --gap: calc(8 * var(--u));
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{background:var(--bg);color:var(--text);font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;font-size:12px;letter-spacing:.02em}
-  body{height:100vh;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:hidden}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0;min-height:0;position:relative;overflow:hidden}
-  .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px 0;font-size:10px;font-weight:700;text-transform:uppercase;color:#aab6bc;white-space:nowrap}
-  .ph .r{color:var(--teal)} .ph .dot{color:var(--teal);margin-right:4px}
-  .teal{color:var(--teal)} .muted{color:var(--dim)}
+  html,body{background:var(--bg);color:var(--text);font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;letter-spacing:.02em}
+  body{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:var(--gap);padding:var(--gap);overflow:hidden;font-size:calc(12 * var(--u))}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:calc(7 * var(--u));min-width:0;min-height:0;position:relative;overflow:hidden}
+  .ph{display:flex;justify-content:space-between;align-items:center;gap:calc(10 * var(--u));height:calc(28 * var(--u));padding:0 calc(14 * var(--u));font-size:calc(10 * var(--u));font-weight:700;text-transform:uppercase;color:var(--mid);white-space:nowrap;flex:none}
+  .ph > span:first-child{overflow:hidden;text-overflow:ellipsis}
+  .ph .r{color:var(--teal)} .ph .dot{color:var(--teal);margin-right:calc(5 * var(--u))}
+  .teal{color:var(--teal)}
+  .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   /* header */
-  .hdr{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;gap:20px}
-  .brandwrap{display:flex;align-items:center;gap:10px;white-space:nowrap}
-  .logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#5bf0a0,#22b86a);display:grid;place-items:center;box-shadow:0 0 14px rgba(61,220,132,.35)}
-  .brand{font-size:15px;font-weight:800;color:#fff;letter-spacing:.04em}
-  .sub{font-size:10px;color:var(--dim);margin-top:2px}
-  .hstats{display:flex;gap:30px;align-items:flex-start}
-  .hstat .k{font-size:9px;color:var(--dim);text-transform:uppercase;font-weight:700}
-  .hstat .v{font-size:22px;font-weight:800;color:#fff;line-height:1.15}
-  .hstat .s{font-size:10px;color:var(--dim)}
-  .pill{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:10px;border:1px solid var(--green);color:var(--green);font-size:9px;font-weight:800;background:rgba(61,220,132,.1)}
+  .hdr{display:flex;justify-content:space-between;align-items:center;padding:calc(9 * var(--u)) calc(16 * var(--u));gap:calc(24 * var(--u));flex:none}
+  .brandwrap{display:flex;align-items:center;gap:calc(11 * var(--u));white-space:nowrap;min-width:0}
+  .logo{width:calc(36 * var(--u));height:calc(36 * var(--u));border-radius:calc(9 * var(--u));background:linear-gradient(135deg,#5bf0a0,#22b86a);display:grid;place-items:center;box-shadow:0 0 calc(14 * var(--u)) rgba(61,220,132,.35);flex:none}
+  .logo svg{width:calc(21 * var(--u));height:calc(21 * var(--u))}
+  .brand{font-size:calc(16 * var(--u));font-weight:800;color:#fff;letter-spacing:.04em}
+  .sub{font-size:calc(10 * var(--u));color:var(--dim);margin-top:calc(3 * var(--u))}
+  .hstats{display:flex;gap:calc(34 * var(--u));align-items:center}
+  .hstat{white-space:nowrap}
+  .hstat .k{font-size:calc(9.5 * var(--u));color:var(--dim);text-transform:uppercase;font-weight:700}
+  .hstat .v{font-size:calc(21 * var(--u));font-weight:800;color:#fff;line-height:1.2;font-variant-numeric:tabular-nums}
+  .hstat.big .v{font-size:calc(29 * var(--u))}
+  .hstat .s{font-size:calc(10 * var(--u));color:var(--dim)}
+  .pill{display:inline-block;margin-top:calc(3 * var(--u));padding:calc(2 * var(--u)) calc(9 * var(--u));border-radius:calc(10 * var(--u));border:1px solid var(--green);color:var(--green);font-size:calc(9.5 * var(--u));font-weight:800;background:rgba(61,220,132,.1)}
   .pill.sim{border-color:var(--amber);color:var(--amber);background:rgba(255,182,39,.1)}
+  .vsep{width:1px;align-self:stretch;background:var(--line)}
 
   /* ticker */
-  .tapebar{display:flex;align-items:center;gap:10px;padding:6px 10px;font-size:11px;white-space:nowrap}
-  .rec{background:var(--red);color:#fff;font-weight:800;padding:1px 7px;border-radius:3px;font-size:10px}
+  .tapebar{display:flex;align-items:center;gap:calc(12 * var(--u));height:calc(30 * var(--u));padding:0 calc(10 * var(--u));font-size:calc(11 * var(--u));white-space:nowrap;flex:none}
+  .rec{background:var(--red);color:#fff;font-weight:800;padding:calc(2 * var(--u)) calc(8 * var(--u));border-radius:calc(4 * var(--u));font-size:calc(10 * var(--u))}
   .tape{overflow:hidden;flex:1;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
-  .tape-inner{display:inline-flex;gap:26px;animation:scroll 60s linear infinite}
+  .tape-inner{display:inline-flex;gap:calc(30 * var(--u));animation:scroll 60s linear infinite;will-change:transform}
   @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  .tag{padding:1px 5px;border-radius:2px;font-weight:800;color:#000}
+  .tag{padding:calc(1 * var(--u)) calc(6 * var(--u));border-radius:calc(3 * var(--u));font-weight:800;color:#000;font-size:calc(10 * var(--u))}
   .tag.up{background:var(--green)} .tag.down{background:var(--red);color:#fff}
 
   /* grid */
-  .grid{flex:1;min-height:0;display:grid;gap:8px;
-    grid-template-columns:250px minmax(0,1fr) minmax(330px,30%);
-    grid-template-rows:minmax(0,38fr) minmax(0,44fr) minmax(170px,21fr)}
-  .side{grid-area:1/1;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .grid{flex:1;min-height:0;display:grid;gap:var(--gap);
+    grid-template-columns:calc(268 * var(--u)) minmax(0,1fr) 31%;
+    grid-template-rows:minmax(0,36fr) minmax(0,41fr) minmax(0,23fr)}
+  .side{grid-area:1/1;padding:calc(12 * var(--u)) calc(14 * var(--u));display:flex;flex-direction:column;justify-content:space-between;gap:calc(7 * var(--u))}
   .chartp{grid-area:1/2;display:flex;flex-direction:column}
   .score{grid-area:1/3;display:flex;flex-direction:column}
   .brain{grid-area:2/1/3/3;display:flex;flex-direction:column}
@@ -51,77 +61,97 @@
   .vault{grid-area:3/1/4/4;display:flex;flex-direction:column}
   canvas{display:block}
   .cv{flex:1;min-height:0;position:relative} .cv canvas{position:absolute;inset:0;width:100%;height:100%}
+  .glow{pointer-events:none;opacity:.85;mix-blend-mode:screen}
 
   /* left panel */
-  .shead{display:flex;justify-content:space-between;font-size:10px;font-weight:800;text-transform:uppercase}
-  .shead .l{color:#aab6bc} .shead .l::before{content:"● ";color:var(--red)}
-  .countdown{font-size:44px;font-weight:800;color:#fff;line-height:1}
-  .bar{height:4px;border-radius:2px;background:#26303a;overflow:hidden;display:flex}
-  .bar>.g{background:var(--green);box-shadow:0 0 8px var(--green);transition:width 1s linear}
+  .shead{display:flex;justify-content:space-between;font-size:calc(10 * var(--u));font-weight:800;text-transform:uppercase;white-space:nowrap}
+  .shead .l{color:var(--mid)} .shead .l::before{content:"● ";color:var(--red)}
+  .countdown{font-size:calc(56 * var(--u));font-weight:800;color:#fff;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .bar{height:calc(4 * var(--u));border-radius:calc(2 * var(--u));background:#26303a;overflow:hidden;display:flex;flex:none}
+  .bar>.g{background:var(--green);box-shadow:0 0 calc(8 * var(--u)) var(--green);transition:width 1s linear}
   .bar>.rd{background:var(--red);flex:1}
-  .kv{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;line-height:1.6;white-space:nowrap} .kv span{color:#9aa7ad} .kv b{color:#fff}
-  .odds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .odd{border:1px solid;padding:6px 8px;border-radius:5px}
-  .odd .k{font-size:8.5px;font-weight:800;text-transform:uppercase;color:#aab6bc}
+  .kvs{display:flex;flex-direction:column;gap:calc(2 * var(--u))}
+  .kv{display:flex;justify-content:space-between;gap:calc(8 * var(--u));font-size:calc(11 * var(--u));line-height:1.45;white-space:nowrap} .kv span{color:var(--mid)} .kv b{color:#fff;font-variant-numeric:tabular-nums}
+  .odds{display:grid;grid-template-columns:1fr 1fr;gap:calc(8 * var(--u))}
+  .odd{border:1px solid;padding:calc(6 * var(--u)) calc(9 * var(--u));border-radius:calc(6 * var(--u));min-width:0}
+  .odd .k{font-size:calc(9 * var(--u));font-weight:800;text-transform:uppercase;color:var(--mid);white-space:nowrap}
   .odd.up{border-color:#2f8f57;background:rgba(61,220,132,.1)} .odd.down{border-color:#a23540;background:rgba(255,77,94,.1)}
-  .odd .v{font-size:20px;font-weight:800;line-height:1.2} .odd.up .v{color:var(--green)} .odd.down .v{color:var(--red)}
-  .odd .s{font-size:8.5px;color:#9aa7ad}
-  .note{font-size:9.5px;color:#9aa7ad;line-height:1.45}
+  .odd .v{font-size:calc(22 * var(--u));font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums} .odd.up .v{color:var(--green)} .odd.down .v{color:var(--red)}
+  .odd .s{font-size:calc(9 * var(--u));color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note{font-size:calc(10 * var(--u));color:var(--mid);line-height:1.45}
 
   /* scoreboard */
-  .cards{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr auto;gap:8px;padding:8px 12px 12px;min-height:0}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:0}
-  .card .k{font-size:9px;font-weight:800;text-transform:uppercase;color:var(--dim)}
-  .card .v{font-size:24px;font-weight:800;color:#fff;line-height:1.25}
-  .card .s{font-size:9.5px;color:var(--dim)}
+  .cards{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1.15fr;gap:calc(8 * var(--u));padding:calc(4 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:calc(6 * var(--u));padding:0 calc(12 * var(--u));min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+  .card .k{font-size:calc(9.5 * var(--u));font-weight:800;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .v{font-size:calc(25 * var(--u));font-weight:800;color:#fff;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .card .s{font-size:calc(10 * var(--u));color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card.wide{grid-column:1/3}
-  .gbar{height:5px;border-radius:3px;background:#26303a;margin:6px 0 5px;overflow:hidden}
-  .gbar>div{height:100%;background:linear-gradient(90deg,#4fe0c0,#5a8cff,#a86bff);box-shadow:0 0 8px rgba(90,140,255,.6)}
+  .gbar{height:calc(5 * var(--u));border-radius:calc(3 * var(--u));background:#26303a;margin:calc(5 * var(--u)) 0;overflow:hidden;flex:none}
+  .gbar>div{height:100%;background:linear-gradient(90deg,#4fe0c0,#5a8cff,#a86bff);box-shadow:0 0 calc(8 * var(--u)) rgba(90,140,255,.6)}
 
   /* results */
-  .tiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(7,1fr);gap:6px;padding:8px 12px 12px}
-  .tile{border-radius:5px;border:1px solid;padding:3px 6px;display:flex;flex-direction:column;justify-content:space-between;min-height:0;overflow:hidden}
-  .tile.up{background:rgba(46,170,95,.28);border-color:#3fcf7a} .tile.down{background:rgba(200,50,62,.28);border-color:#ff5a68}
-  .tile .tt{display:flex;justify-content:space-between;font-size:9px;font-weight:700;color:#e6eef1}
-  .tile .tv{font-size:17px;font-weight:800;line-height:1}
+  .tiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:calc(6 * var(--u));padding:calc(4 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u))}
+  .tile{border-radius:calc(6 * var(--u));border:1px solid;padding:0 calc(7 * var(--u));display:flex;flex-direction:column;justify-content:center;gap:calc(1 * var(--u));min-height:0;overflow:hidden;cursor:pointer;transition:filter .15s}
+  .tile:hover{filter:brightness(1.25)}
+  .tile.up{background:rgba(46,170,95,.22);border-color:rgba(63,207,122,.75)} .tile.down{background:rgba(200,50,62,.22);border-color:rgba(255,90,104,.75)}
+  .tile .tt{display:flex;justify-content:space-between;font-size:calc(9.5 * var(--u));font-weight:700;color:#e6eef1;line-height:1.1}
+  .tile .tv{font-size:calc(15 * var(--u));font-weight:800;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
   .tile.up .tv{color:#b9ffd2} .tile.down .tv{color:#ffc4c9}
-  .tile .td{font-size:9px;font-weight:700} .tile.up .td{color:#8ef0b2} .tile.down .td{color:#ff9aa3}
+  .tile .td{font-size:calc(9 * var(--u));font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+  .tile.up .td{color:#8ef0b2} .tile.down .td{color:#ff9aa3}
 
   /* vault */
-  .vbody{flex:1;min-height:0;position:relative}
-  .vstats{position:absolute;left:12px;top:6px;bottom:6px;display:flex;flex-direction:column;justify-content:space-between;z-index:1;pointer-events:none}
-  .vstat .k{font-size:8.5px;font-weight:800;color:var(--dim);text-transform:uppercase}
-  .vstat .v{font-size:14px;font-weight:800;color:#fff;line-height:1.1}
-  .vstat .s{font-size:8.5px;color:var(--dim)}
+  .vbody{flex:1;min-height:0;display:grid;grid-template-columns:calc(300 * var(--u)) minmax(0,1fr) calc(300 * var(--u));gap:calc(14 * var(--u));padding:calc(2 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u))}
+  .vstats{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:calc(8 * var(--u));min-height:0}
+  .vstat{background:var(--card);border:1px solid var(--line);border-radius:calc(6 * var(--u));padding:0 calc(11 * var(--u));display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden}
+  .vstat .k{font-size:calc(9 * var(--u));font-weight:800;color:var(--dim);text-transform:uppercase}
+  .vstat .v{font-size:calc(19 * var(--u));font-weight:800;color:#fff;line-height:1.2;font-variant-numeric:tabular-nums}
+  .vstat .s{font-size:calc(9 * var(--u));color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vcanvas{position:relative;min-height:0}
+  .vcanvas canvas{position:absolute;inset:0;width:100%;height:100%}
+  .vside{display:flex;flex-direction:column;gap:calc(8 * var(--u));min-height:0;overflow:hidden}
+  .legend{display:flex;flex-wrap:wrap;gap:calc(6 * var(--u)) calc(14 * var(--u));font-size:calc(9.5 * var(--u));color:var(--mid)}
+  .legend i{display:inline-block;width:calc(8 * var(--u));height:calc(8 * var(--u));border-radius:50%;margin-right:calc(5 * var(--u));vertical-align:calc(-1 * var(--u))}
+  .recent{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(5 * var(--u));overflow:hidden}
+  .recent .k{font-size:calc(9 * var(--u));font-weight:800;color:var(--dim);text-transform:uppercase}
+  .rn{background:var(--card);border:1px solid var(--line);border-radius:calc(5 * var(--u));padding:calc(4 * var(--u)) calc(8 * var(--u));font-size:calc(9.5 * var(--u));cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+  .rn b{color:var(--teal);margin-right:calc(6 * var(--u))}
+  .hint{font-size:calc(9.5 * var(--u));color:var(--dim);line-height:1.5}
 
-  .tip{position:fixed;pointer-events:none;background:#0d1215ee;border:1px solid var(--line);padding:6px 8px;font-size:11px;display:none;z-index:5;white-space:nowrap}
+  .tip{position:fixed;pointer-events:none;background:#0d1215f0;border:1px solid var(--line2);border-radius:5px;padding:7px 9px;font-size:11px;display:none;z-index:5;white-space:nowrap;line-height:1.5}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10}
   .modal.open{display:flex}
-  .mcard{background:var(--panel);border:1px solid var(--line);width:min(420px,92vw);padding:16px;display:flex;flex-direction:column;gap:10px;border-radius:6px}
+  .mcard{background:var(--panel);border:1px solid var(--line2);width:min(440px,92vw);padding:18px;display:flex;flex-direction:column;gap:10px;border-radius:8px;font-size:12px}
   .mcard h3{font-size:13px;color:#fff}
-  textarea{background:#0a0d10;color:var(--text);border:1px solid var(--line);font:inherit;padding:8px;min-height:110px;resize:vertical}
+  textarea{background:#0a0d10;color:var(--text);border:1px solid var(--line);border-radius:5px;font:inherit;padding:8px;min-height:110px;resize:vertical}
   .btns{display:flex;gap:8px;justify-content:flex-end}
-  button{background:#172026;color:var(--text);border:1px solid var(--line);font:inherit;padding:6px 12px;cursor:pointer;text-transform:uppercase;font-size:11px}
+  button{background:#172026;color:var(--text);border:1px solid var(--line);border-radius:5px;font:inherit;padding:6px 12px;cursor:pointer;text-transform:uppercase;font-size:11px}
   button.primary{background:var(--teal);color:#000;border-color:var(--teal);font-weight:700}
   #torus,#vault{cursor:crosshair}
+  #unit{position:absolute;visibility:hidden;width:calc(1000 * var(--u));height:0}
   @media (max-width:900px){
-    body{height:auto;overflow:auto} .hdr{flex-wrap:wrap} .hstats{flex-wrap:wrap;gap:16px}
+    :root{--u:1px}
+    body{height:auto;overflow:auto} .hdr{flex-wrap:wrap} .hstats{flex-wrap:wrap;gap:16px} .vsep{display:none}
     .grid{grid-template-columns:1fr;grid-template-rows:auto}
     .side,.chartp,.score,.brain,.results,.vault{grid-area:auto}
-    .chartp{height:280px} .brain{height:460px} .results{height:480px} .vault{height:240px}
+    .chartp{height:280px} .score{height:330px} .brain{height:440px} .results{height:440px} .vault{height:420px}
+    .vbody{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
   }
 </style>
 </head>
 <body>
+<div id="unit"></div>
 
 <header class="panel hdr">
   <div class="brandwrap">
-    <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06331b" stroke-width="2.2" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg></div>
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#06331b" stroke-width="2.2" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg></div>
     <div><div class="brand">KALSHI BRAIN <span class="teal">// KXBTC15M</span></div><div class="sub">PHASE 2 · DATA RECORDER &nbsp;&nbsp; READ-ONLY · NO ORDERS</div></div>
   </div>
   <div class="hstats">
-    <div class="hstat"><div class="k">BTC · Stand-in</div><div class="v" id="hPrice">—</div><div class="s" id="hChg">—</div></div>
-    <div class="hstat"><div class="k">Window closes in</div><div class="v" id="hCd">--:--</div><div class="s" id="hTicker">—</div></div>
+    <div class="hstat big"><div class="k">BTC · Stand-in</div><div class="v" id="hPrice">—</div><div class="s" id="hChg">—</div></div>
+    <div class="hstat big"><div class="k">Window closes in</div><div class="v" id="hCd">--:--</div><div class="s" id="hTicker">—</div></div>
+    <div class="vsep"></div>
     <div class="hstat"><div class="k" id="hYesK">Yes (Up) costs</div><div class="v" id="hYes">—</div><div class="s" id="hYesS">= market's chance of Up</div></div>
     <div class="hstat"><div class="k">Eastern time</div><div class="v" id="hClock">--:--:--</div><div class="pill" id="hPill">● CONNECTING</div></div>
   </div>
@@ -134,10 +164,10 @@
     <div class="shead"><span class="l">Current window</span><span class="teal" id="ends">ENDS --:-- ET</span></div>
     <div class="countdown" id="countdown">--:--</div>
     <div class="bar"><div class="g" id="progress" style="width:0%"></div></div>
-    <div>
+    <div class="kvs">
       <div class="kv"><span id="tLabel">Target (Kalshi)</span><b id="target">—</b></div>
       <div class="kv"><span>Stand-in now</span><b id="price">—</b></div>
-      <div class="kv"><span>Distance to target</span><b id="dist">—</b></div>
+      <div class="kv"><span>Distance</span><b id="dist">—</b></div>
     </div>
     <div class="odds">
       <div class="odd up"><div class="k" id="upK">Buy Yes · Up</div><div class="v" id="upOdds">—</div><div class="s" id="upS">—</div></div>
@@ -166,11 +196,11 @@
 
   <section class="panel brain">
     <div class="ph"><span><span class="dot">●</span>BRAIN · EVERY DOT IS ONE RECORDED 15-MINUTE WINDOW</span><span class="r" id="brainN">0 WINDOWS</span></div>
-    <div class="cv"><canvas id="torus"></canvas></div>
+    <div class="cv"><canvas id="torus"></canvas><canvas id="torusGlow" class="glow"></canvas></div>
   </section>
 
   <section class="panel results">
-    <div class="ph"><span><span class="dot">●</span>RESULTS · LATEST 35</span><span class="r">YES AT OPEN</span></div>
+    <div class="ph"><span><span class="dot">●</span>RESULTS · LATEST 35</span><span class="r">MOVE · YES AT OPEN</span></div>
     <div class="tiles" id="tiles"></div>
   </section>
 
@@ -179,11 +209,15 @@
     <div class="vbody">
       <div class="vstats">
         <div class="vstat"><div class="k">Notes</div><div class="v" id="vNotes">—</div><div class="s" id="vLinks">—</div></div>
-        <div class="vstat"><div class="k">Days</div><div class="v" id="vDays">—</div></div>
+        <div class="vstat"><div class="k">Days</div><div class="v" id="vDays">—</div><div class="s" id="vDaysS">—</div></div>
         <div class="vstat"><div class="k">Windows</div><div class="v" id="vWin">—</div><div class="s" id="vWinS">—</div></div>
-        <div class="vstat"><div class="k">Your notes</div><div class="v" id="vMine">—</div></div>
+        <div class="vstat"><div class="k">Your notes</div><div class="v" id="vMine">—</div><div class="s">saved in this browser</div></div>
       </div>
-      <canvas id="vault" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+      <div class="vcanvas"><canvas id="vault"></canvas></div>
+      <div class="vside">
+        <div class="legend"><span><i style="background:var(--green)"></i>Up</span><span><i style="background:var(--red)"></i>Down</span><span><i style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></i>Now</span><span><i style="background:#f0f5f8"></i>Your note</span></div>
+        <div class="recent" id="recent"></div>
+      </div>
     </div>
   </section>
 </main>
@@ -192,7 +226,7 @@
 <div class="modal" id="modal">
   <div class="mcard">
     <h3 id="mTitle"></h3>
-    <div class="muted" id="mBody"></div>
+    <div style="color:var(--mid)" id="mBody"></div>
     <textarea id="mNote" placeholder="Write a note about this window…"></textarea>
     <div class="btns"><button id="mClose">Close</button><button class="primary" id="mSave">Save note</button></div>
   </div>
@@ -208,6 +242,13 @@ const fmt0 = n => '$' + Math.round(n).toLocaleString();
 const num0 = n => Math.round(n).toLocaleString('en-US');
 const pad = n => String(n).padStart(2, '0');
 const median = a => { const s = [...a].sort((x,y)=>x-y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// design unit in CSS px (1 at 1920×1080), shared by the layout and every canvas
+let U = 1;
+const measureU = () => { U = $('unit').getBoundingClientRect().width / 1000 || 1; };
+measureU(); addEventListener('resize', measureU);
+const F = (size, bold) => `${bold ? 'bold ' : ''}${(size * U).toFixed(2)}px ui-monospace,"JetBrains Mono",Menlo,monospace`;
 
 // ---------- Eastern Time (Kalshi's clock) ----------
 const etFmt = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -264,7 +305,9 @@ function mergeMedian(lists) {
 
 async function loadCandles(g) {
   const names = Object.keys(ex);
-  const res = await Promise.allSettled(names.map(n => ex[n].candles(g)));
+  // one retry per exchange: a single failed request shouldn't shrink the history (and change every count)
+  const get = n => ex[n].candles(g).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => ex[n].candles(g)));
+  const res = await Promise.allSettled(names.map(get));
   const ok = res.map((r,i) => r.status === 'fulfilled' && r.value.length ? [names[i], r.value] : null).filter(Boolean);
   return { names: ok.map(o=>o[0]), data: mergeMedian(ok.map(o=>o[1])) };
 }
@@ -285,7 +328,7 @@ async function loadHistory() {
   const [a, b] = await Promise.all([loadCandles(900), loadCandles(60)]);
   if (!a.data.length || !b.data.length) { simulate(); return; }
   state.simulated = false;
-  state.c15 = a.data.slice(-1000);   // ~10 days, matching Kalshi's 1000 settled windows
+  state.c15 = a.data;   // no cap: everything the exchanges return (Bitstamp gives ~10 days)
   state.c1 = b.data.slice(-60);
   state.sources = a.names;
 }
@@ -347,7 +390,7 @@ async function pollSettled() {
       if (m.result !== 'yes' && m.result !== 'no') continue;
       settled.set(Date.parse(m.open_time), { strike: +m.floor_strike, exp: m.expiration_value != null ? +m.expiration_value : null, up: m.result === 'yes' });
     }
-    lastTapeKey = ''; buildTape(); renderPanels();
+    dataVersion++; lastTapeKey = ''; buildTape(); renderPanels();
   } catch { setTimeout(pollSettled, 10000); }   // a one-off failure retries soon
 }
 // "Yes at open" isn't in Kalshi's public data, so the page records it itself while it's open.
@@ -358,11 +401,24 @@ function recordYesOpen() {
   if (now - ws < 90000 && yesOpen[ws] == null) { yesOpen[ws] = market.ya; localStorage.setItem('xbtc15m-yesopen', JSON.stringify(yesOpen)); }
 }
 
-const closedWindows = () => { const now = Date.now(); return state.c15.filter(k => k.t + WIN <= now); };
+// ---------- One dataset for every count on the page ----------
+// Recorded windows = closed 15-minute windows with stand-in prices. When Kalshi results are available,
+// only windows that also have a Kalshi result count, so "agrees X of N" always uses the same N.
+let dataVersion = 0, dsCache = { key: '', list: [] };
+function dataset() {
+  const now = Date.now(), key = `${dataVersion}|${state.c15.length}|${state.c15.at(-1)?.t}|${Math.floor(now / WIN)}|${settled.size}`;
+  if (key === dsCache.key) return dsCache.list;
+  let list = state.c15.filter(k => k.t + WIN <= now);
+  if (settled.size) list = list.filter(k => settled.has(k.t));
+  const dates = [...new Set(list.map(k => et(k.t).date))];
+  dsCache = { key, list, dates, dayIdx: new Map(dates.map((d, i) => [d, i])) };
+  return list;
+}
 const isUp = k => { const s = settled.get(k.t); return s ? s.up : k.c >= k.o; };
 const delta = k => { const s = settled.get(k.t); return s && s.exp != null ? s.exp - s.strike : k.c - k.o; };
 const missed = k => { const s = settled.get(k.t); return s ? (k.c >= s.strike) !== s.up : false; };
 const notes = JSON.parse(localStorage.getItem('xbtc15m-notes') || '{}');
+const money = d => `${d >= 0 ? '+' : '−'}$${num0(Math.abs(d))}`;
 
 // ---------- Header + left panel (every second) ----------
 function updateSide() {
@@ -384,25 +440,23 @@ function updateSide() {
   const d = p - target;
   $('dist').textContent = `${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))} ${d >= 0 ? '▲ above' : '▼ below'}`;
   $('dist').style.color = d >= 0 ? 'var(--green)' : 'var(--red)';
-  // change over the last 15 minutes
   const ago = [...state.c1.map(k => ({t: k.t + 60000, p: k.c})), ...state.live].filter(x => x.t <= now - WIN).at(-1);
   if (ago) { const c = p - ago.p; $('hChg').innerHTML = `<span style="color:${c>=0?'var(--green)':'var(--red)'}">${c>=0?'▲ +':'▼ −'}${fmt(Math.abs(c))}</span> in 15 min`; }
 
   let yesCost, noCost, upS, downS;
   if (market.ok && market.ya != null && market.yb != null) {
     yesCost = market.ya; noCost = 100 - market.yb;
-    upS = `bid ${market.yb.toFixed(1)}¢ · ask ${market.ya.toFixed(1)}¢`; downS = `bid ${(100 - market.ya).toFixed(1)}¢ · ask ${noCost.toFixed(1)}¢`;
+    upS = `bid ${market.yb.toFixed(1)}¢`; downS = `bid ${(100 - market.ya).toFixed(1)}¢`;
     $('upK').textContent = 'Buy Yes · Up'; $('downK').textContent = 'Buy No · Down';
     $('hYesK').textContent = 'Yes (Up) costs'; $('hYesS').textContent = "= market's chance of Up"; $('hTicker').textContent = market.ticker;
-    $('oddsNote').textContent = "Yes pays $1 if BTC's last-minute average finishes at or above the target. A price of 60¢ means the market thinks Up is about 60% likely.";
+    $('oddsNote').textContent = 'Yes pays $1 if BTC ends at or above the target. 60¢ ≈ a 60% chance of Up.';
   } else {
     const z = Math.log(p / target) / (sigmaPerMin() * Math.sqrt(Math.max(left, 1000) / 60000));
     yesCost = Math.min(99.9, Math.max(.1, normCdf(z) * 100)); noCost = 100 - yesCost;
     upS = downS = 'model estimate';
     $('upK').textContent = 'Model · Up'; $('downK').textContent = 'Model · Down';
     $('hYesK').textContent = 'Up (model)'; $('hYesS').textContent = 'estimate, not a market price'; $('hTicker').textContent = 'no market data';
-    $('oddsNote').textContent = (location.protocol === 'file:' ? 'Live market odds need the local server (run server.py). Until then, these' : 'Market prices unavailable, so these')
-      + ' odds are a simple volatility-model estimate of BTC closing above the price to beat. Not financial advice.';
+    $('oddsNote').textContent = location.protocol === 'file:' ? 'Model estimate. Run server.py for live Kalshi odds.' : 'Kalshi unavailable, showing a model estimate.';
   }
   $('upOdds').textContent = yesCost.toFixed(1) + '¢'; $('downOdds').textContent = noCost.toFixed(1) + '¢';
   $('upS').textContent = upS; $('downS').textContent = downS; $('hYes').textContent = yesCost.toFixed(1) + '¢';
@@ -411,43 +465,50 @@ function updateSide() {
 
 // ---------- Scoreboard, results tiles, vault stats ----------
 function renderPanels() {
-  const ks = closedWindows(), n = ks.length; if (!n) return;
+  const ks = dataset(), n = ks.length; if (!n) return;
   const up = ks.filter(isUp).length, down = n - up;
-  $('sbWin').textContent = num0(n); $('sbWinS').textContent = `${up} up · ${down} down`;
+  const days = (ks.at(-1).t + WIN - ks[0].t) / DAY, loops = dsCache.dates.length;
+  $('sbWin').textContent = num0(n); $('sbWinS').textContent = `${num0(up)} up · ${num0(down)} down`;
   $('sbUp').textContent = (up / n * 100).toFixed(1) + '%';
-  const withK = ks.filter(k => settled.has(k.t));
-  if (withK.length) {
-    const agree = withK.filter(k => !missed(k)).length;
-    $('sbAgree').textContent = (agree / withK.length * 100).toFixed(1) + '%'; $('sbAgreeS').textContent = `${agree} of ${withK.length} windows`;
-    const gOpen = withK.reduce((a, k) => a + (k.o - settled.get(k.t).strike), 0) / withK.length;
-    const ce = withK.filter(k => settled.get(k.t).exp != null);
+  if (settled.size) {
+    const agree = ks.filter(k => !missed(k)).length;
+    $('sbAgree').textContent = (agree / n * 100).toFixed(1) + '%'; $('sbAgreeS').textContent = `${num0(agree)} of ${num0(n)} windows`;
+    const gOpen = ks.reduce((a, k) => a + (k.o - settled.get(k.t).strike), 0) / n;
+    const ce = ks.filter(k => settled.get(k.t).exp != null);
     const gClose = ce.length ? ce.reduce((a, k) => a + Math.abs(k.c - settled.get(k.t).exp), 0) / ce.length : 0;
     $('sbGap').textContent = `${gOpen >= 0 ? '+' : '−'}$${Math.abs(gOpen).toFixed(2)}`; $('sbGapS').textContent = `avg at open · ±$${gClose.toFixed(2)} at close`;
   } else {
-    $('sbAgree').textContent = '—'; $('sbAgreeS').textContent = 'needs Kalshi (run server.py)';
-    $('sbGap').textContent = '—'; $('sbGapS').textContent = 'needs Kalshi (run server.py)';
+    $('sbAgree').textContent = '—'; $('sbAgreeS').textContent = 'run server.py for Kalshi';
+    $('sbGap').textContent = '—'; $('sbGapS').textContent = 'run server.py for Kalshi';
   }
-  const days = (Date.now() - ks[0].t) / DAY;
-  $('sbDay').textContent = `Day ${Math.min(7, days).toFixed(1)} of 7`; $('sbBar').style.width = Math.min(100, days / 7 * 100) + '%';
-  $('sbDayS').textContent = days >= 7 ? 'A full week recorded. Ready for Phase 3: model + backtest.' : `${(7 - days).toFixed(1)} days to go until a full week.`;
+  const dTxt = days.toFixed(1);
+  $('sbDay').textContent = days >= 7 ? `${dTxt} days` : `Day ${dTxt} of 7`;
+  $('sbBar').style.width = Math.min(100, days / 7 * 100) + '%';
+  $('sbDayS').textContent = days >= 7 ? 'Goal reached · ready for Phase 3: model + backtest' : `${(7 - days).toFixed(1)} days to go`;
 
   $('tiles').innerHTML = ks.slice(-35).reverse().map(k => { const u = isUp(k), d = delta(k), y = yesOpen[k.t];
-    return `<div class="tile ${u?'up':'down'}"><div class="tt"><span>${hhmm(k.t)}</span><span>${u?'▲':'▼'}</span></div>`
-      + `<div class="tv">${y != null ? Math.round(y) + '¢' : '—'}</div><div class="td">${d >= 0 ? '+' : '-'}$${num0(Math.abs(d))}</div></div>`; }).join('');
+    const base = settled.get(k.t)?.strike ?? k.o, pct = d / base * 100;
+    const sub = y != null ? `YES ${Math.round(y)}¢ at open` : `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`;
+    return `<div class="tile ${u?'up':'down'}" data-t="${k.t}"><div class="tt"><span>${hhmm(k.t)}</span><span>${u?'▲':'▼'}</span></div>`
+      + `<div class="tv">${money(d)}</div><div class="td">${sub}</div></div>`; }).join('');
 
-  const mine = Object.keys(notes).length, dayCount = new Set(ks.map(k => et(k.t).date)).size;
-  const nNotes = n + mine, links = Math.max(0, n - 1) + mine;
+  const mine = Object.keys(notes).length, nNotes = n + mine, links = Math.max(0, n - 1) + mine;
   $('brainN').textContent = `${num0(n)} WINDOWS`;
   $('vaultR').textContent = `${num0(nNotes)} NOTES · ${num0(links)} LINKS · LOCAL VAULT`;
   $('vNotes').textContent = num0(nNotes); $('vLinks').textContent = `${num0(links)} links`;
-  $('vDays').textContent = dayCount; $('vWin').textContent = num0(n); $('vWinS').textContent = `${up} up · ${down} down`;
+  $('vDays').textContent = dTxt; $('vDaysS').textContent = `over ${loops} dates`;
+  $('vWin').textContent = num0(n); $('vWinS').textContent = `${num0(up)} up · ${num0(down)} down`;
   $('vMine').textContent = mine;
+  const mineList = Object.entries(notes).sort((a, b) => b[0] - a[0]).slice(0, 4);
+  $('recent').innerHTML = '<div class="k">Recent notes</div>' + (mineList.length
+    ? mineList.map(([t, v]) => `<div class="rn" data-t="${t}"><b>${et(+t).date.slice(5)} ${hhmm(+t)}</b>${esc(v)}</div>`).join('')
+    : '<div class="hint">No notes yet. Click any dot in either spiral, or any result tile, to write a note about that window. Notes stay in this browser.</div>');
 }
 
 // ---------- Ticker tape ----------
 let lastTapeKey = '';
 function buildTape() {
-  const closed = closedWindows().slice(-12).reverse(); const key = closed.map(k=>k.t).join() + settled.size;
+  const closed = dataset().slice(-12).reverse(); const key = closed.map(k=>k.t).join() + settled.size;
   if (key === lastTapeKey) return; lastTapeKey = key;
   const html = closed.map(k => { const up = isUp(k), s = settled.get(k.t);
     const a = s ? s.strike : k.o, b = s && s.exp != null ? s.exp : k.c;
@@ -460,13 +521,15 @@ function fit(cv) { const r = window.devicePixelRatio || 1, w = cv.clientWidth, h
   if (cv.width !== Math.round(w*r) || cv.height !== Math.round(h*r)) { cv.width = Math.round(w*r); cv.height = Math.round(h*r); }
   const ctx = cv.getContext('2d'); ctx.setTransform(r,0,0,r,0,0); return [ctx, w, h]; }
 function pillTag(ctx, x, y, text, bg, fg) {
-  ctx.font = 'bold 10px ui-monospace,monospace'; const w = ctx.measureText(text).width + 10;
-  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x, y - 8, w, 16, 3); ctx.fill();
-  ctx.fillStyle = fg; ctx.fillText(text, x + 5, y + 4);
+  ctx.font = F(10, true); const w = ctx.measureText(text).width + 10*U, h = 16*U;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x, y - h/2, w, h, 3*U); ctx.fill();
+  ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 5*U, y + .5); ctx.textBaseline = 'alphabetic';
 }
 
 // ---------- Price chart ----------
-function drawChart() {
+let chartDrawn = 0;
+function drawChart(time) {
+  if (time - chartDrawn < 200) return; chartDrawn = time;   // 5 fps is plenty for a 30-minute chart
   const [ctx, W, H] = fit($('chart')); ctx.clearRect(0,0,W,H);
   const now = Date.now(), from = now - 30*60000;
   const pts = [...state.c1.filter(k=>k.t>=from).map(k=>({t:k.t+60000,p:k.c})), ...state.live.filter(x=>x.t>=from)].sort((a,b)=>a.t-b.t);
@@ -475,175 +538,210 @@ function drawChart() {
   let lo = Math.min(...pts.map(x=>x.p)), hi = Math.max(...pts.map(x=>x.p));
   if (target) { lo = Math.min(lo, target); hi = Math.max(hi, target); }
   const pad_ = (hi-lo)*.12 || 10; lo -= pad_; hi += pad_;
-  const L = 12, R = W - 78, T = 14, B = H - 22;
+  const L = 14*U, R = W - 84*U, T = 12*U, B = H - 24*U;
   const X = t => L + (t-from)/(now-from)*(R-L), Y = p => B - (p-lo)/(hi-lo)*(B-T);
-  ctx.font = '10px ui-monospace,monospace'; ctx.fillStyle = '#7d8b93';
-  const tagYs = [Y(pts.at(-1).p), target ? Y(target) : -99];
-  for (let i=0;i<=4;i++) { const y = T + i*(B-T)/4; if (tagYs.some(ty => Math.abs(ty - y) < 14)) continue;
-    ctx.fillText(num0(hi - i*(hi-lo)/4), R+30, y + 3); }
-  for (let t = Math.ceil(from/WIN)*WIN; t < now; t += WIN) ctx.fillText(hhmm(t), X(t)-14, H-6);
+  ctx.font = F(10); ctx.fillStyle = '#7d8b93';
+  const tagYs = [Y(pts.at(-1).p), target ? Y(target) : -999];
+  for (let i=0;i<=4;i++) { const y = T + i*(B-T)/4; if (tagYs.some(ty => Math.abs(ty - y) < 14*U)) continue;
+    ctx.fillText(num0(hi - i*(hi-lo)/4), R+34*U, y + 3*U); }
+  ctx.textAlign = 'center';
+  for (let t = Math.ceil(from/WIN)*WIN; t < now; t += WIN) ctx.fillText(hhmm(t), X(t), H-8*U);
+  ctx.textAlign = 'left';
   const path = () => { ctx.beginPath(); pts.forEach((x,i)=> i?ctx.lineTo(X(x.t),Y(x.p)):ctx.moveTo(X(x.t),Y(x.p))); };
-  const g = ctx.createLinearGradient(0,T,0,B); g.addColorStop(0,'rgba(79,224,192,.32)'); g.addColorStop(1,'rgba(79,224,192,.02)');
+  const g = ctx.createLinearGradient(0,T,0,B); g.addColorStop(0,'rgba(79,224,192,.30)'); g.addColorStop(1,'rgba(79,224,192,.01)');
   path(); ctx.lineTo(X(pts.at(-1).t),B); ctx.lineTo(X(pts[0].t),B); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
-  path(); ctx.strokeStyle = '#5ee8c8'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.shadowColor = '#4fe0c0'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  path(); ctx.strokeStyle = '#5ee8c8'; ctx.lineWidth = 1.7*U; ctx.lineJoin = 'round'; ctx.shadowColor = '#4fe0c0'; ctx.shadowBlur = 10*U; ctx.stroke(); ctx.shadowBlur = 0;
+  // right-edge tags: keep the price and target tags from overlapping when the two are close
+  const lp = pts.at(-1); let yP = Y(lp.p), yT = target ? Y(target) : null;
+  if (yT != null && Math.abs(yP - yT) < 18*U) { const mid = (yP + yT) / 2, s = yP >= yT ? 1 : -1; yP = mid + s*9*U; yT = mid - s*9*U; }
   if (target) { const y = Y(target), x0 = X(Math.max(w.t, from));
-    ctx.setLineDash([6,4]); ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(R+26,y); ctx.stroke(); ctx.setLineDash([]);
-    pillTag(ctx, x0, y - 11, 'TARGET', '#ffc93c', '#000');
-    pillTag(ctx, R+26, y, num0(target), '#ffc93c', '#000'); }
-  const lp = pts.at(-1);
-  pillTag(ctx, R+26, Y(lp.p), num0(lp.p), '#3ddc84', '#000');
-  ctx.fillStyle = '#fff'; ctx.shadowColor = '#4fe0c0'; ctx.shadowBlur = 14;
-  ctx.beginPath(); ctx.arc(X(lp.t), Y(lp.p), 3.5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.setLineDash([6*U,4*U]); ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 1.5*U;
+    ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(R+28*U,y); ctx.stroke(); ctx.setLineDash([]);
+    pillTag(ctx, x0, y - 12*U, 'TARGET', '#ffc93c', '#000');
+    pillTag(ctx, R+28*U, yT, num0(target), '#ffc93c', '#000'); }
+  pillTag(ctx, R+28*U, yP, num0(lp.p), '#3ddc84', '#000');
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#4fe0c0'; ctx.shadowBlur = 14*U;
+  ctx.beginPath(); ctx.arc(X(lp.t), Y(lp.p), 3.8*U, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
 }
 
 // ---------- Brain: torus (around the ring = time of day, around the tube = day) ----------
-const view = { yaw: 0, pitch: 0.5, dragging: false, lx: 0, auto: true };
+const view = { yaw: 0, pitch: 0.46, dragging: false, lx: 0, auto: true };
 const hits = { torus: [], vault: [] };
-let torusCenterX = null;
-const jit = (n, k) => { const x = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) - .5; };
-const UPC = '80,235,110', DNC = '255,70,80';
-
-function dayIndex(ks) { const dates = [...new Set(ks.map(k => et(k.t).date))]; const idx = new Map(dates.map((d,i)=>[d,i])); return [idx, dates.length]; }
+const UPC = '80,235,110', DNC = '255,75,85';
 
 function drawTorus(time) {
   const cv = $('torus'), [ctx, W, H] = fit(cv); ctx.clearRect(0,0,W,H);
-  const ks = state.c15; if (!ks.length) return;
-  const [idx, nd] = dayIndex(ks);
-  const legendH = 40, areaH = H - legendH, cx = W * .58, cy = areaH * .5;
-  const R = Math.min(W * .16, areaH * .36), r = R * .4;
-  torusCenterX = cv.getBoundingClientRect().left + cx;
+  const ks = dataset(), cur = currentWindow(); if (!ks.length) return;
+  const all = cur && cur.t > ks.at(-1).t ? [...ks, cur] : ks;
+  const dates = [...dsCache.dates]; if (cur && !dsCache.dayIdx.has(et(cur.t).date)) dates.push(et(cur.t).date);
+  const idx = new Map(dates.map((d, i) => [d, i])), nd = dates.length;
+  const labelW = 170*U, legendH = 40*U, areaH = H - legendH;
+  const availW = W - labelW, cx = labelW + availW * .55, cy = areaH * .5;
+  const R = Math.min(availW * .25, areaH * .47), r = R * .34, D = R + r;
   if (view.auto && !view.dragging) view.yaw = time / 40000;
   const cyw = Math.cos(view.yaw), syw = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
   const proj = (x,y,z) => { const x1 = x*cyw - z*syw, z1 = x*syw + z*cyw; const y2 = y*cp - z1*sp, z2 = y*sp + z1*cp;
-    const f = 900/(900 + z2); return [cx + x1*f, cy + y2*f, z2]; };
-  // surface point and outward normal: theta = time of day (midnight at +z = top/back), phi = day around the tube
+    const f = 1400*U/(1400*U + z2); return [cx + x1*f, cy + y2*f, z2, f]; };
+  // surface point + outward normal: theta = time of day (midnight at +z = top/back), phi = day around the tube
   const surf = (frac, day, out = 0) => { const th = 2*Math.PI*frac, ph = Math.PI/2 - 2*Math.PI*day/Math.max(nd,1);
     const nx = Math.cos(ph)*Math.sin(th), ny = -Math.sin(ph), nz = Math.cos(ph)*Math.cos(th), rho = R + r*Math.cos(ph);
     return [rho*Math.sin(th) + nx*out, -r*Math.sin(ph) + ny*out, rho*Math.cos(th) + nz*out]; };
+  const fade = z => 1 - .78 * Math.min(1, Math.max(0, (z + D) / (2*D)));   // 1 at the front, ~.22 at the back
 
-  // dotted ring for each day
-  for (let d = 0; d < nd; d++) for (let i = 0; i < 160; i++) { const [x,y,z] = proj(...surf(i/160, d));
-    ctx.fillStyle = `rgba(175,185,192,${z < 0 ? .5 : .2})`; ctx.fillRect(x-.7, y-.7, 1.4, 1.4); }
+  // faint dotted ring per day
+  for (let d = 0; d < nd; d++) for (let i = 0; i < 150; i++) { const [x,y,z] = proj(...surf(i/150, d));
+    ctx.fillStyle = `rgba(190,200,206,${.32 * fade(z)})`; ctx.fillRect(x-.65*U, y-.65*U, 1.3*U, 1.3*U); }
 
-  const items = []; let now = null;
-  ks.forEach((k, i) => { const e = et(k.t), d = idx.get(e.date), frac = e.frac + 7.5/1440, ret = (k.c - k.o) / k.o;
-    const len = Math.min(r * 1.5, Math.abs(ret) * R * 160 + 4);
-    for (let s = 0; s < 2; s++) { const L = s ? len * (.4 + .4*Math.abs(jit(i, s))) : len, df = s ? jit(i, 5) * .004 : 0;
-      items.push({ k, s, up: isUp(k), miss: missed(k), a: proj(...surf(frac + df, d)), b: proj(...surf(frac + df, d, L)) }); }
-    if (i === ks.length - 1) now = proj(...surf(frac, d));
+  // one spike per window, length ~ sqrt of the move so big moves don't swamp the shape
+  const items = []; let nowP = null;
+  all.forEach((k, i) => { const e = et(k.t), d = idx.get(e.date), frac = e.frac + 7.5/1440, ret = Math.abs(k.c - k.o) / k.o;
+    const inner = Math.cos(Math.PI/2 - 2*Math.PI*d/Math.max(nd,1)) < -.2;     // spikes pointing into the hole: shorter
+    const len = r * (.14 + .95 * Math.sqrt(Math.min(1, ret / .006))) * (inner ? .55 : 1);
+    const a = proj(...surf(frac, d)), b = proj(...surf(frac, d, len));
+    if (k === cur) nowP = a; else items.push({ k, up: isUp(k), miss: missed(k), a, b, inner });
   });
   items.sort((p,q) => q.a[2] - p.a[2]);
   // keep spikes inside the area (shrink all together; shrink fast, grow back slowly)
-  const limTop = 4, limBot = areaH - 4; let f1 = 1;
-  for (const it of items) { const dy = it.b[1] - it.a[1];
-    if (it.b[1] > limBot && dy > 0) f1 = Math.min(f1, Math.max(0, limBot - it.a[1]) / dy);
-    if (it.b[1] < limTop && dy < 0) f1 = Math.min(f1, Math.max(0, it.a[1] - limTop) / -dy); }
+  let f1 = 1; for (const it of items) { const dy = it.b[1] - it.a[1];
+    if (it.b[1] > areaH - 4*U && dy > 0) f1 = Math.min(f1, Math.max(0, areaH - 4*U - it.a[1]) / dy);
+    if (it.b[1] < 4*U && dy < 0) f1 = Math.min(f1, Math.max(0, it.a[1] - 4*U) / -dy); }
   view.spikeFit = Math.min(f1, (view.spikeFit ?? f1) + .002);
-  hits.torus = [];
-  for (const it of items) { const f = view.spikeFit, bx = it.a[0] + (it.b[0]-it.a[0])*f, by = it.a[1] + (it.b[1]-it.a[1])*f;
-    const al = (it.a[2] < 0 ? 1 : .5) * (it.s ? .55 : .95), col = `rgba(${it.up ? UPC : DNC},${al})`;
-    ctx.strokeStyle = col; ctx.lineWidth = it.s ? .8 : 1.4;
+  hits.torus = []; ctx.lineCap = 'round';
+  for (const it of items) { const s = view.spikeFit, bx = it.a[0] + (it.b[0]-it.a[0])*s, by = it.a[1] + (it.b[1]-it.a[1])*s;
+    const al = fade(it.a[2]) * (it.inner ? .7 : 1), col = it.up ? UPC : DNC;
+    ctx.strokeStyle = `rgba(${col},${.85*al})`; ctx.lineWidth = .9*U*it.a[3];
     ctx.beginPath(); ctx.moveTo(it.a[0], it.a[1]); ctx.lineTo(bx, by); ctx.stroke();
-    if (!it.s) {
-      if (it.miss) { ctx.strokeStyle = `rgba(255,182,39,${al})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, 7); ctx.stroke(); }
-      else { const warm = Math.abs(jit(it.k.t/WIN, 9)) < .12;   // some tips blend toward yellow, as in the reference
-        ctx.fillStyle = notes[it.k.t] ? '#fff' : warm ? `rgba(255,214,80,${al})` : col; ctx.beginPath(); ctx.arc(bx, by, notes[it.k.t] ? 2.6 : 2.1, 0, 7); ctx.fill(); }
-      hits.torus.push({x: bx, y: by, k: it.k}); } }
+    const front = it.a[2] < 0;
+    if (it.miss) { ctx.strokeStyle = `rgba(255,182,39,${al})`; ctx.lineWidth = 1*U; ctx.beginPath(); ctx.arc(bx, by, 2.6*U, 0, 7); ctx.stroke(); }
+    else if (notes[it.k.t]) { ctx.fillStyle = `rgba(245,248,250,${al})`; ctx.beginPath(); ctx.arc(bx, by, 2.6*U, 0, 7); ctx.fill(); }
+    else if (front) { ctx.fillStyle = `rgba(${col},${al})`; ctx.beginPath(); ctx.arc(bx, by, 1.7*U, 0, 7); ctx.fill(); }
+    hits.torus.push({x: bx, y: by, k: it.k}); }
 
-  // feed labels on the left, each with a line flowing into the "now" dot
-  const feeds = [['COINBASE', state.feeds.coinbase], ['KRAKEN', state.feeds.kraken], ['BITSTAMP', state.feeds.bitstamp],
-    ['KALSHI BOOK', market.ok && market.ya != null ? `YES ${market.ya.toFixed(1)}¢` : null]];
-  const [tx, ty] = now;
-  feeds.forEach(([name, v], i) => {
-    const ly = areaH * (.16 + i * .2), lx = 22;
-    ctx.fillStyle = v == null ? '#5d6b73' : '#4fe0c0'; ctx.beginPath(); ctx.arc(lx - 9, ly - 3, 2.5, 0, 7); ctx.fill();
-    ctx.font = 'bold 9px ui-monospace,monospace'; ctx.fillStyle = '#d6e0e4'; ctx.fillText(name, lx, ly);
-    ctx.font = '9px ui-monospace,monospace'; ctx.fillStyle = '#7d8b93';
-    ctx.fillText(v == null ? '—' : typeof v === 'number' ? fmt0(v) : v, lx, ly + 12);
-    const sx = lx + 90, sy = ly + 3, c1x = sx + (tx - sx) * .4, c1y = sy, c2x = sx + (tx - sx) * .75, c2y = ty + (sy - ty) * .15;
-    ctx.strokeStyle = 'rgba(175,190,198,.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, tx, ty); ctx.stroke();
-    for (let j = 0; j < 2; j++) { const t = ((time/6000 + i*.23 + j*.5) % 1), a = 1 - t;
-      const bx = a*a*a*sx + 3*a*a*t*c1x + 3*a*t*t*c2x + t*t*t*tx, by = a*a*a*sy + 3*a*a*t*c1y + 3*a*t*t*c2y + t*t*t*ty;
-      ctx.fillStyle = 'rgba(235,242,246,.9)'; ctx.fillRect(bx-1.2, by-1.2, 2.4, 2.4); }
-  });
-  ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 18; ctx.fillStyle = '#ffd23f';
-  ctx.beginPath(); ctx.arc(tx, ty, 3.5 + Math.sin(time/250), 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-  ctx.strokeStyle = 'rgba(255,210,63,.6)'; ctx.beginPath(); ctx.arc(tx, ty, 9, 0, 7); ctx.stroke();
-  hits.torus.push({x: tx, y: ty, k: ks.at(-1)});
+  // feed labels, each with a line flowing into the glowing "now" dot
+  const texts = [];
+  if (nowP) {
+    const [tx, ty] = nowP;
+    const feeds = [['COINBASE', state.feeds.coinbase], ['KRAKEN', state.feeds.kraken], ['BITSTAMP', state.feeds.bitstamp],
+      ['KALSHI BOOK', market.ok && market.ya != null ? `YES ${market.ya.toFixed(1)}¢` : null]];
+    feeds.forEach(([name, v], i) => {
+      const ly = areaH * (.2 + i * .2), lx = 26*U, on = v != null;
+      texts.push(() => { ctx.fillStyle = on ? '#4fe0c0' : '#5d6b73'; ctx.beginPath(); ctx.arc(lx - 11*U, ly - 4*U, 3*U, 0, 7); ctx.fill();
+        ctx.font = F(10, true); ctx.fillStyle = '#e2eaee'; ctx.fillText(name, lx, ly);
+        ctx.font = F(10); ctx.fillStyle = '#8796a0'; ctx.fillText(!on ? 'offline' : typeof v === 'number' ? fmt(v) : v, lx, ly + 14*U); });
+      const sx = lx + 112*U, sy = ly - 1*U, c1x = sx + (tx - sx) * .45, c1y = sy, c2x = sx + (tx - sx) * .8, c2y = ty + (sy - ty) * .12;
+      const grad = ctx.createLinearGradient(sx, 0, tx, 0); grad.addColorStop(0, 'rgba(79,224,192,.10)'); grad.addColorStop(1, 'rgba(79,224,192,.55)');
+      ctx.strokeStyle = on ? grad : 'rgba(120,130,140,.18)'; ctx.lineWidth = 1.2*U;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, tx, ty); ctx.stroke();
+      if (!on) return;
+      for (let j = 0; j < 3; j++) { const t = ((time/4500 + i*.21 + j/3) % 1), a = 1 - t;
+        const bx = a*a*a*sx + 3*a*a*t*c1x + 3*a*t*t*c2x + t*t*t*tx, by = a*a*a*sy + 3*a*a*t*c1y + 3*a*t*t*c2y + t*t*t*ty;
+        const al = Math.sin(t * Math.PI);    // fade in and out along the line
+        ctx.fillStyle = `rgba(160,255,230,${.25*al})`; ctx.beginPath(); ctx.arc(bx, by, 4.5*U, 0, 7); ctx.fill();
+        ctx.fillStyle = `rgba(240,255,250,${.95*al})`; ctx.beginPath(); ctx.arc(bx, by, 1.9*U, 0, 7); ctx.fill(); }
+    });
+    const pulse = (time % 1600) / 1600;
+    const halo = ctx.createRadialGradient(tx, ty, 0, tx, ty, 18*U); halo.addColorStop(0, 'rgba(255,210,63,.55)'); halo.addColorStop(1, 'rgba(255,210,63,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(tx, ty, 18*U, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,210,63,${.7 * (1 - pulse)})`; ctx.lineWidth = 1.2*U; ctx.beginPath(); ctx.arc(tx, ty, (5 + 12*pulse)*U, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(tx, ty, 4*U, 0, 7); ctx.fill();
+    hits.torus.push({x: tx, y: ty, k: cur});
+  }
+
+  // a quarter-size copy stretched back up by the browser reads as a soft blur, at almost no cost
+  const g = $('torusGlow'), gw = Math.ceil(cv.width / 4), gh = Math.ceil(cv.height / 4);
+  if (g.width !== gw || g.height !== gh) { g.width = gw; g.height = gh; }
+  const gctx = g.getContext('2d'); gctx.clearRect(0, 0, gw, gh); gctx.drawImage(cv, 0, 0, gw, gh);
+  texts.forEach(f => f());
 
   // legend
-  ctx.textAlign = 'center'; ctx.font = '9px ui-monospace,monospace'; ctx.fillStyle = '#9aa7ad';
-  ctx.fillText('around the ring = time of day  ·  around the tube = day', cx, H - 24);
+  ctx.textAlign = 'center'; ctx.font = F(9.5); ctx.fillStyle = '#8796a0';
+  ctx.fillText('around the ring = time of day  ·  around the tube = day', cx, H - 24*U);
   const lg = [['Up', 'fill', `rgb(${UPC})`], ['Down', 'fill', `rgb(${DNC})`], ['stand-in missed', 'ring', '#ffb627'], ['now', 'fill', '#ffd23f']];
-  ctx.textAlign = 'left'; let lx = cx - 120;
-  for (const [t, kind, c] of lg) { ctx.beginPath(); ctx.arc(lx, H - 11, 3.2, 0, 7);
-    if (kind === 'fill') { ctx.fillStyle = c; ctx.fill(); } else { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.stroke(); }
-    ctx.fillStyle = '#9aa7ad'; ctx.fillText(t, lx + 7, H - 8); lx += ctx.measureText(t).width + 22; }
+  ctx.textAlign = 'left'; const widths = lg.map(([t]) => ctx.measureText(t).width + 26*U); let lx = cx - widths.reduce((a,b)=>a+b,0)/2 + 4*U;
+  lg.forEach(([t, kind, c], i) => { ctx.beginPath(); ctx.arc(lx, H - 10*U, 3.4*U, 0, 7);
+    if (kind === 'fill') { ctx.fillStyle = c; ctx.fill(); } else { ctx.strokeStyle = c; ctx.lineWidth = 1.3*U; ctx.stroke(); }
+    ctx.fillStyle = '#8796a0'; ctx.fillText(t, lx + 8*U, H - 6.5*U); lx += widths[i]; });
+
+  // soft glow: a blurred copy of the frame on top (GPU-blurred via CSS, so it costs one image copy)
+
 }
 
-// ---------- Vault: flat spiral, one loop per day, midnight at the top ----------
+// ---------- Vault: half-circle spiral, one loop per day, midnight at the top ----------
 function drawVault(time) {
   const cv = $('vault'), [ctx, W, H] = fit(cv); ctx.clearRect(0,0,W,H);
-  const ks = state.c15; if (!ks.length) return;
-  const [idx, nd] = dayIndex(ks);
-  const vx = torusCenterX != null ? torusCenterX - cv.getBoundingClientRect().left : W * .4, vy = H + 4;
-  const r0 = 18, gap = Math.max(4, Math.min(9, (H - 26 - r0) / Math.max(nd, 1)));
+  const ks = dataset(), cur = currentWindow(); if (!ks.length) return;
+  const all = cur && cur.t > ks.at(-1).t ? [...ks, cur] : ks;
+  const dates = [...dsCache.dates]; if (cur && !dsCache.dayIdx.has(et(cur.t).date)) dates.push(et(cur.t).date);
+  const idx = new Map(dates.map((d, i) => [d, i])), nd = dates.length;
+  const vx = W / 2, vy = H - 2*U, rMax = Math.min(H - 10*U, W / 2 - 8*U), r0 = rMax * .14, gap = (rMax - r0) / Math.max(nd, 1);
+  const lw = Math.max(1.2*U, Math.min(3*U, gap * .5));
   const spot = (k, out = 0) => { const e = et(k.t), u = idx.get(e.date) + e.frac, ang = -Math.PI/2 + 2*Math.PI*e.frac, rad = r0 + u*gap + out;
     return [vx + rad*Math.cos(ang), vy + rad*Math.sin(ang), ang]; };
-  const glow = ctx.createRadialGradient(vx, vy, 0, vx, vy, r0 + gap*3);
-  glow.addColorStop(0, 'rgba(255,214,90,.35)'); glow.addColorStop(1, 'rgba(255,214,90,0)');
+  const glow = ctx.createRadialGradient(vx, vy, 0, vx, vy, r0 + gap*3.5);
+  glow.addColorStop(0, 'rgba(255,214,90,.32)'); glow.addColorStop(1, 'rgba(255,214,90,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-  hits.vault = [];
-  ks.forEach((k, i) => { const [x, y, ang] = spot(k); if (y > H + 3) return;
-    const up = isUp(k), last = i === ks.length - 1;
-    ctx.strokeStyle = last ? '#ffd23f' : `rgba(${up ? UPC : DNC},.9)`; ctx.lineWidth = 2;
-    const tx = -Math.sin(ang) * 1.6, ty = Math.cos(ang) * 1.6;
+  // faint guide arcs, one per day
+  ctx.strokeStyle = 'rgba(150,165,175,.10)'; ctx.lineWidth = 1*U;
+  for (let d = 0; d <= nd; d++) { ctx.beginPath(); ctx.arc(vx, vy, r0 + d*gap, Math.PI, 2*Math.PI); ctx.stroke(); }
+  hits.vault = []; ctx.lineCap = 'round';
+  for (const k of all) { const [x, y, ang] = spot(k); if (y > vy + .5) continue;      // the lower half (6am–6pm) sits below the baseline
+    const isNow = k === cur;
+    ctx.strokeStyle = isNow ? '#ffd23f' : `rgba(${isUp(k) ? UPC : DNC},.88)`; ctx.lineWidth = lw;
+    const tx = -Math.sin(ang) * gap * .22, ty = Math.cos(ang) * gap * .22;
     ctx.beginPath(); ctx.moveTo(x - tx, y - ty); ctx.lineTo(x + tx, y + ty); ctx.stroke();
     hits.vault.push({x, y, k});
-    if (notes[k.t]) { const [nx, ny] = spot(k, gap * nd * .25 + 16 + 10 * Math.abs(jit(i, 1)));
-      ctx.fillStyle = 'rgba(240,245,248,.9)'; ctx.beginPath(); ctx.arc(nx, ny, 2.2, 0, 7); ctx.fill(); hits.vault.push({x: nx, y: ny, k}); } });
-  const [lx, ly] = spot(ks.at(-1)); ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffd23f';
-  ctx.beginPath(); ctx.arc(lx, ly, 2.5 + Math.sin(time/250) * .8, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    if (notes[k.t]) { const [nx, ny] = spot(k, (nd - idx.get(et(k.t).date)) * gap + 12*U);
+      if (ny < H) { ctx.fillStyle = 'rgba(240,245,248,.95)'; ctx.beginPath(); ctx.arc(nx, ny, 2.6*U, 0, 7); ctx.fill(); hits.vault.push({x: nx, y: ny, k}); } } }
+  if (cur) { const [lx, ly] = spot(cur); if (ly <= vy + .5) {
+    const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, 12*U); halo.addColorStop(0, 'rgba(255,210,63,.6)'); halo.addColorStop(1, 'rgba(255,210,63,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, ly, 12*U, 0, 7); ctx.fill(); } }
+  // clock labels on the baseline arc
+  ctx.font = F(9); ctx.fillStyle = '#6b7a83'; ctx.textAlign = 'center';
+  ctx.fillText('00:00', vx, vy - rMax - 2*U > 8*U ? vy - rMax - 2*U : 9*U);
+  ctx.textAlign = 'right'; ctx.fillText('18:00', vx - rMax - 6*U, vy - 2*U); ctx.textAlign = 'left'; ctx.fillText('06:00', vx + rMax + 6*U, vy - 2*U);
 }
 
 // ---------- Interaction ----------
 const tip = $('tip');
 function hit(cv, list, e) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  let best = null, bd = 64; for (const p of list) { const d = (p.x-x)**2 + (p.y-y)**2; if (d < bd) { bd = d; best = p; } } return best; }
+  let best = null, bd = 100; for (const p of list) { const d = (p.x-x)**2 + (p.y-y)**2; if (d < bd) { bd = d; best = p; } } return best; }
+function findWindow(t) { return state.c15.find(k => k.t === t); }
 function describe(k) { const s = settled.get(k.t), up = isUp(k), d = delta(k);
-  return `${et(k.t).date} ${hhmm(k.t)}–${hhmm(k.t+WIN)} ET · <b style="color:${up?'#3ddc84':'#ff4d5e'}">${up?'▲ UP':'▼ DOWN'} ${d>=0?'+':'-'}$${Math.abs(d).toFixed(2)}</b>`
+  return `${et(k.t).date} ${hhmm(k.t)}–${hhmm(k.t+WIN)} ET · <b style="color:${up?'#3ddc84':'#ff4d5e'}">${up?'▲ UP':'▼ DOWN'} ${d>=0?'+':'−'}$${Math.abs(d).toFixed(2)}</b>`
     + (s ? `<br>Kalshi target ${fmt(s.strike)} → ${fmt(s.exp)}` : '') + `<br>Stand-in ${fmt(k.o)} → ${fmt(k.c)}${missed(k) ? ' · stand-in missed' : ''}`
-    + (notes[k.t] ? '<br>📝 has note' : ''); }
+    + (yesOpen[k.t] != null ? `<br>Yes at open ${yesOpen[k.t].toFixed(1)}¢` : '') + (notes[k.t] ? '<br>📝 has a note' : ''); }
 const modal = {};
-function openNote(k) { modal.key = k.t;
+function openNote(k) { if (!k) return; modal.key = k.t; tip.style.display = 'none';
   $('mTitle').textContent = `${et(k.t).date} · ${hhmm(k.t)}–${hhmm(k.t+WIN)} ET`;
   $('mBody').innerHTML = describe(k); $('mNote').value = notes[k.t] || ''; $('modal').classList.add('open'); $('mNote').focus(); }
-for (const [id, key] of [['torus', 'torus'], ['vault', 'vault']]) {
-  const cv = $(id);
+for (const id of ['torus', 'vault']) {
+  const cv = id === 'torus' ? $('torus') : $('vault');
   cv.addEventListener('pointerdown', e => { if (id === 'torus') { view.dragging = true; view.moved = false; view.lx = e.clientX; } });
   cv.addEventListener('pointermove', e => {
     if (id === 'torus' && view.dragging) { const dx = e.clientX - view.lx; if (Math.abs(dx) > 2) { view.moved = true; view.auto = false; }
       view.yaw += dx * .008; view.lx = e.clientX; tip.style.display = 'none'; return; }
-    const h = hit(cv, hits[key], e); if (!h) { tip.style.display = 'none'; return; }
-    tip.innerHTML = describe(h.k); tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + 'px'; tip.style.top = e.clientY + 14 + 'px'; tip.style.display = 'block'; });
+    const h = hit(cv, hits[id], e); if (!h) { tip.style.display = 'none'; return; }
+    tip.innerHTML = describe(h.k); tip.style.left = Math.min(e.clientX + 14, innerWidth - 320) + 'px'; tip.style.top = Math.min(e.clientY + 14, innerHeight - 110) + 'px'; tip.style.display = 'block'; });
   cv.addEventListener('pointerleave', () => tip.style.display = 'none');
-  cv.addEventListener('click', e => { if (id === 'torus' && view.moved) return; const h = hit(cv, hits[key], e); if (h) openNote(h.k); });
+  cv.addEventListener('click', e => { if (id === 'torus' && view.moved) return; const h = hit(cv, hits[id], e); if (h) openNote(h.k); });
 }
+for (const id of ['tiles', 'recent']) $(id).addEventListener('click', e => { const el = e.target.closest('[data-t]'); if (el) openNote(findWindow(+el.dataset.t)); });
 window.addEventListener('pointerup', () => { view.dragging = false; });
 $('mClose').onclick = () => $('modal').classList.remove('open');
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').classList.remove('open'); };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('open'); });
 $('mSave').onclick = () => { const v = $('mNote').value.trim(); if (v) notes[modal.key] = v; else delete notes[modal.key];
   localStorage.setItem('xbtc15m-notes', JSON.stringify(notes)); $('modal').classList.remove('open'); renderPanels(); };
 
 // ---------- Main loop ----------
-function frame(t) { drawChart(); drawTorus(t); drawVault(t); requestAnimationFrame(frame); }
+function frame(t) { if (!document.hidden) { drawChart(t); drawTorus(t); drawVault(t); } requestAnimationFrame(frame); }
 (async () => {
   try { await loadHistory(); } catch { simulate(); }
+  dataVersion++;
   await Promise.all([pollPrice(), pollMarket(), pollSettled()]); recordYesOpen(); buildTape(); updateSide(); renderPanels();
   setInterval(pollPrice, 5000); setInterval(async () => { await pollMarket(); recordYesOpen(); }, 5000);
-  setInterval(updateSide, 1000); setInterval(renderPanels, 5000); setInterval(pollSettled, 60000);
-  setInterval(() => loadHistory().catch(()=>{}), 5*60000);
+  setInterval(updateSide, 1000); setInterval(() => { buildTape(); renderPanels(); }, 5000); setInterval(pollSettled, 60000);
+  setInterval(() => loadHistory().then(() => dataVersion++).catch(()=>{}), 5*60000);
   requestAnimationFrame(frame);
 })();
 })();
