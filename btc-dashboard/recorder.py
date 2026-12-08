@@ -32,6 +32,11 @@ from datetime import datetime, timezone
 
 import store
 
+try:                                        # live paper trading (research/paper.py); the recorder runs without it
+    from research import paper
+except Exception as _e:                     # noqa: F841
+    paper = None
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_PATH = os.path.join(HERE, "recorder.log")
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
@@ -395,6 +400,13 @@ def main():
     def backfill_loop():
         while not stop.is_set():
             backfill()
+            if paper:
+                try:
+                    pdb = store.connect()
+                    paper.ensure_expectation(pdb, log)
+                    pdb.close()
+                except Exception as e:
+                    log.warning("paper trading: couldn't compute the backtest expectation (%s)", e)
             stop.wait(BACKFILL_EVERY)
     threading.Thread(target=backfill_loop, daemon=True).start()
     pool = ThreadPoolExecutor(max_workers=6)
@@ -403,6 +415,14 @@ def main():
     while not stop.is_set():
         try:
             row = sample(db, pool)
+            if paper:
+                try:
+                    t = paper.step(db, row)
+                    if t:
+                        log.info("PAPER TRADE (no order): %s minute %d, buy %s at %.1f¢ (decision ask %.1f¢)",
+                                 t["ticker"], t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
+                except Exception as e:
+                    log.warning("paper trading step failed: %s", e)
             if int(row["ts"]) % 60 < INTERVAL:
                 log.info("BTC %s (%d/3 feeds) | %s YES %s/%s¢ target %s | %.0fs left",
                          f"{row['standin']:,.2f}" if row["standin"] else "—",
@@ -412,6 +432,11 @@ def main():
             if now - last_settle >= 60:
                 last_settle = now
                 settle(db)
+                if paper:
+                    try:
+                        paper.maybe_notify(db, log)
+                    except Exception as e:
+                        log.warning("paper trading check failed: %s", e)
             if now - last_candles >= 300:
                 last_candles = now
                 refresh_recent_candles(db)

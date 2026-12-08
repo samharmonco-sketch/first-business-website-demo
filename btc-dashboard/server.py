@@ -79,7 +79,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.calls_get()
         if url.path == "/api/calls.csv":
             return self.calls_csv()
-        if url.path in ("/api/research/calibration", "/api/research/runs"):
+        if url.path in ("/api/research/calibration", "/api/research/runs", "/api/research/paper"):
             return self.research(url.path.rsplit("/", 1)[1])
         if url.path == "/":
             self.path = "/index.html"
@@ -131,7 +131,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(hit[1])
             conn = store.connect(readonly=True)
             try:
-                data = engine.calibration_payload(conn) if kind == "calibration" else engine.latest_runs(conn)
+                if kind == "paper":
+                    from research import paper
+                    data = paper.payload(conn)
+                else:
+                    data = engine.calibration_payload(conn) if kind == "calibration" else engine.latest_runs(conn)
             finally:
                 conn.close()
             Handler.research_cache[kind] = (time.time(), data)

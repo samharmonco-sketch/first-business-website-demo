@@ -61,3 +61,13 @@ GRIDS = {
         down="mins_left <= {a} and mom5_z >= {b} and no_ask <= {c}",
         a=[12, 10, 7], b=[1.5, 2, 2.5], c=[40, 60, 80]),
 }
+
+
+# ---------------------------------------------------------------- live paper trading (Stage 3)
+# The strategy the recorder paper-trades in real time (no orders). Stage 2 found NO strategy that beats
+# fees on unseen data; this is the closest candidate, paper-traded to test it on brand-new data.
+# To paper-trade a different rule, change up/down here and restart the recorder (install-mac.sh).
+PAPER = dict(name="1 Momentum (best candidate, NOT proven)",
+             note="Stage 2: +0.7¢ per trade on 684 unseen trades, p = 0.35. Not significant.",
+             up="mins_left <= 10 and mom5_z >= 1 and yes_ask <= 70",
+             down="mins_left <= 10 and mom5_z <= -1 and no_ask <= 70")

@@ -77,27 +77,29 @@ def norm_cdf(x):
 class Data:
     """Everything needed to build decision points, loaded once from recorder.db."""
 
-    def __init__(self, db):
+    def __init__(self, db, since=None):
+        """since (unix seconds): load only data from then on - used by live paper trading every minute."""
+        lo = int(since or 0)
         self.windows = [dict(open_ts=o, close_ts=c, target=t, up=(r == "yes"), settle=s, yes_open=y, ticker=tk)
                         for o, c, t, r, s, y, tk in db.execute(
                             "SELECT open_ts, close_ts, target, result, settle_value, yes_open, ticker FROM windows "
-                            "WHERE result IN ('yes','no') AND target IS NOT NULL ORDER BY open_ts")]
+                            "WHERE result IN ('yes','no') AND target IS NOT NULL AND close_ts >= ? ORDER BY open_ts", (lo,))]
         # BTC price at the END of each minute: median of the exchanges' 1-minute closes (candle ts = minute start)
         per = {}
-        for ts, c in db.execute("SELECT ts, c FROM candles1m"):
+        for ts, c in db.execute("SELECT ts, c FROM candles1m WHERE ts >= ?", (lo,)):
             per.setdefault(ts + 60, []).append(c)
         self.btc = {t: statistics.median(v) for t, v in per.items()}
         # 5-second samples (newer data): fill minutes the candles miss
-        for ts, p in db.execute("SELECT ts, standin FROM samples WHERE standin IS NOT NULL AND ts % 60 >= 50"):
+        for ts, p in db.execute("SELECT ts, standin FROM samples WHERE standin IS NOT NULL AND ts % 60 >= 50 AND ts >= ?", (lo,)):
             end = (ts // 60 + 1) * 60
             if end not in self.btc and end - ts <= 10:
                 self.btc[end] = p
         self.kalshi = {}
-        for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM kalshi1m"):
+        for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM kalshi1m WHERE open_ts >= ? AND ts >= ?", (lo - 900, lo)):
             self.kalshi[(o, ts)] = (b, a)
         # 5-second samples carry Kalshi's live book too: use them where the minute history is missing
         for ts, b, a, left in db.execute("SELECT ts, yes_bid, yes_ask, secs_left FROM samples "
-                                         "WHERE yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL"):
+                                         "WHERE yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL AND ts >= ?", (lo,)):
             end = (ts // 60 + 1) * 60
             o = int(round((ts + left) / 60)) * 60 - 900
             self.kalshi.setdefault((o, end), (b, a))
@@ -254,7 +256,7 @@ def metrics(trades, n_windows, alpha=ALPHA):
     lo, hi = wilson(wins, n)
     be = sum(t["price"] + t["fee"] for t in trades) / n / 100
     out.update(wins=wins, win_rate=wins / n, win_ci=[lo, hi], breakeven=be, profit=sum(pnls) / 100,
-               per_trade=mean, max_drawdown=dd / 100, worst_streak=worst, p_value=p,
+               per_trade=mean, sd=sd, max_drawdown=dd / 100, worst_streak=worst, p_value=p,
                avg_price=sum(t["price"] for t in trades) / n,
                up_trades=sum(t["side"] == "up" for t in trades))
     if n < MIN_TRADES:

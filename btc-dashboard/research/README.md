@@ -24,6 +24,25 @@ cd ~/btc-dashboard
 
 The dashboard's **RESEARCH LAB ↗** button (top left, next to the title) shows the calibration chart and the latest results.
 
+## Paper trading, live (Stage 3)
+
+The recorder paper-trades one strategy in real time: at the end of every minute it builds the same
+inputs the backtest uses, checks the rule, and logs the first trade per window. **No orders are placed.**
+
+- **Prices.** Each trade records the backtest's price (the ask at the end of the minute) and the live fill
+  (the ask a few seconds later, when you could really have clicked). Profit uses the live fill, so any
+  slippage shows up instead of being hidden.
+- **Expected.** The yardstick is the strategy's backtest on the holdout (from `history.db` if you built it,
+  otherwise `recorder.db`). It is frozen when paper trading starts.
+- **Alert.** With 30+ settled paper trades, if the live average per trade falls more than 2 standard errors
+  below the backtest, the dashboard's research button turns red ("⚠ PAPER BELOW BACKTEST"), the recorder
+  logs a warning, and your Mac shows a notification (at most once a day).
+- **Strategy.** It is set by `PAPER` in `research/strategies.py`. The default is momentum, the closest
+  candidate from Stage 2. It is **not** a proven winner: no strategy passed. After changing it, run
+  `bash install-mac.sh` to restart the recorder.
+- **Checked.** I replayed 1,335 historical windows through the live code: it made the same 476 trades as
+  the backtest, at the same minutes, sides and prices.
+
 ## Writing a rule
 
 A rule is a condition checked at the end of every minute of every window:
