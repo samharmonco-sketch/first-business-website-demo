@@ -9,6 +9,7 @@ Read-only. It shows prices and Kalshi market data; it never places orders and ne
 | `recorder.py` | Background recorder: saves prices and Kalshi data every 5 seconds to `recorder.db` |
 | `store.py` | Database layout and the stand-in price calculation (used by both of the above) |
 | `install-mac.sh` / `uninstall-mac.sh` | Start or stop the recorder automatically on a Mac |
+| `status-mac.sh` | Shows whether the background recorder is running |
 
 ## View the dashboard
 
@@ -28,13 +29,22 @@ Your browser opens http://localhost:8000. Leave the Terminal window open; Ctrl+C
    ```
    bash ~/btc-dashboard/install-mac.sh
    ```
-   It starts right away, starts again every time you log in, and restarts itself if it ever stops.
+   It starts right away, keeps running after you quit Terminal, starts again every time you log in, and restarts
+   itself within 30 seconds if it ever stops. It ends by printing **OK: the recorder is running in the background**.
+   If it prints anything else, follow what it says (usually: System Settings → General → Login Items & Extensions →
+   turn on `python3` under "Allow in the Background").
 3. Stop the Mac from sleeping while plugged in: System Settings → Battery → Options → turn on
    "Prevent automatic sleeping on power adapter when the display is off". (A Mac records nothing while asleep or
    with the lid closed. The recorder fills those gaps from 1-minute history when it wakes, but 5-second samples
    for that time are lost.)
 
 Check that it's working:
+
+```
+bash ~/btc-dashboard/status-mac.sh
+```
+
+It should say **RUNNING** and "Last sample saved N seconds ago" (under 30). To watch the log live:
 
 ```
 tail -f ~/btc-dashboard/recorder.log
@@ -47,10 +57,35 @@ Stop it for good: `bash ~/btc-dashboard/uninstall-mac.sh` (your data in `recorde
 
 If you move the folder after installing, run `install-mac.sh` again from the new place.
 
+Don't also start `python3 recorder.py` by hand while the service is installed. If you do, the background copy
+waits and takes over as soon as the hand-started one stops (only one recorder writes at a time). Every start
+and stop is logged with who started it (`started by launchd` = the background service) and the signal that stopped it.
+
+## My calls (test whether you can predict a window)
+
+On the dashboard (with `server.py` running), click **▲ Up** or **▼ Down** in the Current window panel. One call
+per window, and it locks the moment you click. The server fetches Kalshi's YES bid/ask at that moment and saves
+your call, the time, the time left and those prices in `recorder.db` (the `calls` table), so calls survive
+refreshes and restarts.
+
+When the window settles, the call is scored against Kalshi's official result. The **My calls** panel shows your
+win rate, paper profit, the break-even win rate at the prices you got, your win rate by time left, and a running
+profit line. **Export CSV** downloads every call.
+
+How paper profit works: you "buy" 1 contract of your side at the real ask when you clicked: Up buys YES at the
+YES ask, Down buys NO at the NO ask (100¢ − YES bid). A right call pays $1. Kalshi's trading fee is subtracted:
+7% × price × (1 − price) per contract, rounded up to the next cent (Kalshi's standard fee; change `FEE_RATE` in
+`store.py` if yours differs). If nobody was selling your side (ask of 100¢), the call still counts for win rate but
+not for profit.
+
+Fewer than about 200 calls tells you almost nothing: at 50 calls a pure coin flip lands anywhere from 36% to 64%.
+The panel shows that range for your number of calls, so a lucky streak doesn't fool you.
+
 ## What gets recorded
 
 - **Every 5 seconds** (`samples` table): Coinbase, Kraken and Bitstamp prices, their median (the stand-in), the
   current KXBTC15M market, YES bid and ask (¢), volume, target and seconds left.
+- **Your calls** (`calls` table): see My calls above.
 - **Every window** (`windows` table): Kalshi target, official settlement value and result, YES ask one minute after
   open, and the stand-in 60-second averages at open and close.
 - **On start and every 6 hours**: 14 days of 1-minute exchange prices, settled Kalshi windows and YES-at-open,
@@ -64,8 +99,10 @@ crashes before logging starts go to `recorder-crash.log`.
 
 ## Troubleshooting
 
-- **Badge says RECORDER STOPPED**: the recorder isn't running. Check `recorder.log` and `recorder-crash.log`, then
-  run `bash ~/btc-dashboard/install-mac.sh` again.
+- **Badge says RECORDER STOPPED**: run `bash ~/btc-dashboard/status-mac.sh` and follow what it says. Usually
+  running `bash ~/btc-dashboard/install-mac.sh` again fixes it.
+- **The recorder stops when you quit Terminal**: it was started by hand, not by the background service. Run
+  `install-mac.sh` again and check it prints OK.
 - **"Python can't make secure (HTTPS) connections"**: open Applications → Python 3.x → double-click
   `Install Certificates.command`.
 - **Badge says NO RECORDER**: `recorder.db` doesn't exist yet. Start the recorder (above).

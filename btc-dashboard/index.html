@@ -52,13 +52,14 @@
   /* grid */
   .grid{flex:1;min-height:0;display:grid;gap:var(--gap);
     grid-template-columns:calc(268 * var(--u)) minmax(0,1fr) 31%;
-    grid-template-rows:minmax(0,36fr) minmax(0,41fr) minmax(0,23fr)}
-  .side{grid-area:1/1;padding:calc(12 * var(--u)) calc(14 * var(--u));display:flex;flex-direction:column;justify-content:space-between;gap:calc(7 * var(--u))}
+    grid-template-rows:minmax(0,37fr) minmax(0,40fr) minmax(0,23fr)}
+  .side{grid-area:1/1;padding:calc(11 * var(--u)) calc(14 * var(--u));display:flex;flex-direction:column;justify-content:space-between;gap:calc(5 * var(--u))}
   .chartp{grid-area:1/2;display:flex;flex-direction:column}
   .score{grid-area:1/3;display:flex;flex-direction:column}
   .brain{grid-area:2/1/3/3;display:flex;flex-direction:column}
   .results{grid-area:2/3;display:flex;flex-direction:column}
-  .vault{grid-area:3/1/4/4;display:flex;flex-direction:column}
+  .vault{grid-area:3/1/4/3;display:flex;flex-direction:column}
+  .calls{grid-area:3/3;display:flex;flex-direction:column}
   canvas{display:block}
   .cv{flex:1;min-height:0;position:relative} .cv canvas{position:absolute;inset:0;width:100%;height:100%}
   .glow{pointer-events:none;opacity:.85;mix-blend-mode:screen}
@@ -79,6 +80,14 @@
   .odd .v{font-size:calc(22 * var(--u));font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums} .odd.up .v{color:var(--green)} .odd.down .v{color:var(--red)}
   .odd .s{font-size:calc(9 * var(--u));color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .note{font-size:calc(10 * var(--u));color:var(--mid);line-height:1.45}
+  .callrow{display:flex;flex-direction:column;gap:calc(4 * var(--u));border-top:1px solid var(--line);padding-top:calc(5 * var(--u))}
+  .callrow .ck{font-size:calc(9 * var(--u));font-weight:800;text-transform:uppercase;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cbtns{display:grid;grid-template-columns:1fr 1fr;gap:calc(8 * var(--u))}
+  button.cb{font-size:calc(12 * var(--u));font-weight:800;padding:calc(4 * var(--u)) 0;line-height:1.2;border-radius:calc(6 * var(--u));letter-spacing:.06em}
+  button.cb.up{border-color:#2f8f57;color:var(--green);background:rgba(61,220,132,.08)} button.cb.down{border-color:#a23540;color:var(--red);background:rgba(255,77,94,.08)}
+  button.cb.up:hover:not(:disabled){background:rgba(61,220,132,.22)} button.cb.down:hover:not(:disabled){background:rgba(255,77,94,.22)}
+  button.cb:disabled{cursor:default;opacity:.35}
+  button.cb.picked{opacity:1;color:#000} button.cb.up.picked{background:var(--green)} button.cb.down.picked{background:var(--red);color:#fff}
 
   /* scoreboard */
   .cards{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1.15fr;gap:calc(8 * var(--u));padding:calc(4 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u))}
@@ -100,6 +109,29 @@
   .tile.up .tv{color:#b9ffd2} .tile.down .tv{color:#ffc4c9}
   .tile .td{font-size:calc(9 * var(--u));font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
   .tile.up .td{color:#8ef0b2} .tile.down .td{color:#ff9aa3}
+
+  .tile .mc{display:inline-flex;align-items:center;gap:calc(2 * var(--u));margin-right:calc(4 * var(--u));font-size:calc(9 * var(--u))}
+  .tile .mc i{display:inline-block;width:calc(7 * var(--u));height:calc(7 * var(--u));border-radius:50%;border:1px solid #fff}
+  .tile .mc i.up{background:var(--green)} .tile .mc i.down{background:var(--red)}
+  .tile .mc.ok{color:#fff} .tile .mc.bad{color:var(--yellow)} .tile .mc.wait{color:#c9d3d8}
+
+  /* my calls */
+  .ph a.csv{color:var(--teal);text-decoration:none;border:1px solid #2a6b5e;border-radius:calc(4 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u))}
+  .ph a.csv:hover{background:rgba(79,224,192,.12)} .ph a.csv.off{color:var(--dim);border-color:var(--line);pointer-events:none}
+  .cbody{flex:1;min-height:0;display:grid;grid-template-columns:calc(228 * var(--u)) minmax(0,1fr);gap:calc(10 * var(--u));padding:calc(2 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u))}
+  .calls .vstat{padding:0 calc(8 * var(--u))}
+  .cright{display:flex;flex-direction:column;gap:calc(5 * var(--u));min-height:0;min-width:0}
+  .cwarn{font-size:calc(9.5 * var(--u));line-height:1.35;padding:calc(4 * var(--u)) calc(8 * var(--u));border-radius:calc(5 * var(--u));border:1px solid var(--line);color:var(--mid);flex:none}
+  .cwarn.few{border-color:rgba(255,182,39,.6);background:rgba(255,182,39,.08);color:#ffd27a}
+  .cwarn.good{border-color:rgba(79,224,192,.5);background:rgba(79,224,192,.07);color:#9ff0dc}
+  .cwarn.bad{border-color:rgba(255,77,94,.5);background:rgba(255,77,94,.07);color:#ffb0b7}
+  .cwarn b{font-weight:800}
+  .cchart{flex:1;min-height:0;position:relative} .cchart canvas{position:absolute;inset:0;width:100%;height:100%}
+  .csplit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(5 * var(--u));flex:none}
+  .cs{background:var(--card);border:1px solid var(--line);border-radius:calc(5 * var(--u));padding:calc(3 * var(--u)) calc(5 * var(--u));white-space:nowrap;overflow:hidden}
+  .cs .k{font-size:calc(8 * var(--u));font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:0}
+  .cs .v{font-size:calc(12 * var(--u));font-weight:800;color:#fff;font-variant-numeric:tabular-nums} .cs .v small{font-size:calc(9 * var(--u));color:var(--dim);font-weight:700}
+  .cs.thin .v{color:var(--dim)}
 
   /* vault */
   .vbody{flex:1;min-height:0;display:grid;grid-template-columns:calc(300 * var(--u)) minmax(0,1fr) calc(300 * var(--u));gap:calc(14 * var(--u));padding:calc(2 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u))}
@@ -135,7 +167,8 @@
     body{height:auto;overflow:auto} .hdr{flex-wrap:wrap} .hstats{flex-wrap:wrap;gap:16px} .vsep{display:none}
     .grid{grid-template-columns:1fr;grid-template-rows:auto}
     .side,.chartp,.score,.brain,.results,.vault{grid-area:auto}
-    .chartp{height:280px} .score{height:330px} .brain{height:440px} .results{height:440px} .vault{height:420px}
+    .chartp{height:280px} .score{height:330px} .brain{height:440px} .results{height:440px} .vault{height:420px} .calls{height:400px}
+    .side,.chartp,.score,.brain,.results,.vault,.calls{grid-area:auto} .cbody{grid-template-columns:1fr}
     .vbody{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
   }
 </style>
@@ -175,6 +208,10 @@
     </div>
     <div class="bar"><div class="g" id="probBar" style="width:50%"></div><div class="rd"></div></div>
     <div class="note" id="oddsNote">Loading odds…</div>
+    <div class="callrow">
+      <div class="ck" id="callMsg">Your call · locks on click</div>
+      <div class="cbtns"><button class="cb up" id="callUp" disabled>▲ Up</button><button class="cb down" id="callDown" disabled>▼ Down</button></div>
+    </div>
   </section>
 
   <section class="panel chartp">
@@ -189,7 +226,7 @@
       <div class="card"><div class="k">Up %</div><div class="v" id="sbUp">—</div><div class="s">coin flip = 50%</div></div>
       <div class="card"><div class="k">Stand-in agrees</div><div class="v" id="sbAgree">—</div><div class="s" id="sbAgreeS">—</div></div>
       <div class="card"><div class="k">Stand-in gap</div><div class="v" id="sbGap">—</div><div class="s" id="sbGapS">—</div></div>
-      <div class="card wide"><div class="k">Recording progress (goal: 7 days)</div><div class="v" id="sbDay">—</div>
+      <div class="card wide"><div class="k" id="sbDayK">Recording progress (goal: 7 days)</div><div class="v" id="sbDay">—</div>
         <div class="gbar"><div id="sbBar" style="width:0%"></div></div><div class="s" id="sbDayS">—</div></div>
     </div>
   </section>
@@ -217,6 +254,23 @@
       <div class="vside">
         <div class="legend"><span><i style="background:var(--green)"></i>Up</span><span><i style="background:var(--red)"></i>Down</span><span><i style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></i>Now</span><span><i style="background:#f0f5f8"></i>Your note</span></div>
         <div class="recent" id="recent"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel calls">
+    <div class="ph"><span><span class="dot">●</span>MY CALLS · PAPER TRADE AT THE ASK, AFTER FEES</span><a class="csv" id="csv" href="/api/calls.csv" download>EXPORT CSV ↓</a></div>
+    <div class="cbody">
+      <div class="vstats">
+        <div class="vstat"><div class="k">Calls</div><div class="v" id="cN">—</div><div class="s" id="cNs">—</div></div>
+        <div class="vstat"><div class="k">Win rate</div><div class="v" id="cWin">—</div><div class="s" id="cWinS">coin flip = 50%</div></div>
+        <div class="vstat"><div class="k">Paper profit</div><div class="v" id="cPnl">—</div><div class="s" id="cPnlS">—</div></div>
+        <div class="vstat"><div class="k">Break-even</div><div class="v" id="cBe">—</div><div class="s">needed to profit</div></div>
+      </div>
+      <div class="cright">
+        <div class="cwarn" id="cWarn">Loading your calls…</div>
+        <div class="cchart"><canvas id="pnl"></canvas></div>
+        <div class="csplit" id="cSplit"></div>
       </div>
     </div>
   </section>
@@ -421,6 +475,95 @@ function recordYesOpen() {
   { yesOpen[ws] = market.ya; localStorage.setItem('xbtc15m-yesopen', JSON.stringify(yesOpen)); }
 }
 
+// ---------- My calls (saved in recorder.db through server.py) ----------
+// The server fetches Kalshi's YES bid/ask itself at the moment of the click, so the paper trade uses the real price.
+const calls = { ok: false, rows: [], byWin: new Map(), busy: false, err: '' };
+const callCols = ['t','ticker','call','made','secs_left','yes_bid','yes_ask','target','standin','result','settle','won','price','fee','pnl'];
+function setCalls(j) {
+  calls.rows = (j.rows || []).map(r => Object.fromEntries(callCols.map((c, i) => [c, r[i]])));
+  calls.byWin = new Map(calls.rows.map(r => [r.t, r])); calls.ok = true;
+}
+async function loadCalls() {
+  if (location.protocol === 'file:') return;
+  try { setCalls(await getJSON('/api/calls', 15000)); updateCallUI(); renderCalls(); lastTapeKey = ''; } catch {}
+}
+async function makeCall(side) {
+  const ws = Math.floor(Date.now() / WIN) * WIN;
+  if (calls.busy || calls.byWin.has(ws)) return;
+  calls.busy = true; calls.err = ''; calls.errWin = ws; updateCallUI();
+  try {
+    const r = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ call: side, window: ws, standin: state.price }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) setCalls(j); else { calls.err = j.error || `Couldn't save (${r.status})`; calls.errWin = ws; if (j.locked) await loadCalls(); }
+  } catch { calls.err = "Couldn't reach server.py"; }
+  calls.busy = false; updateCallUI(); renderCalls(); renderPanels();
+}
+function updateCallUI() {
+  const ws = Math.floor(Date.now() / WIN) * WIN, c = calls.byWin.get(ws), up = $('callUp'), dn = $('callDown'), msg = $('callMsg');
+  if (calls.errWin !== ws) { calls.err = ''; calls.errWin = ws; }   // an error message belongs to one window
+  up.classList.toggle('picked', c?.call === 'up'); dn.classList.toggle('picked', c?.call === 'down');
+  msg.title = '';
+  if (location.protocol === 'file:') { up.disabled = dn.disabled = true; msg.textContent = 'Your call · run server.py first'; msg.style.color = ''; return; }
+  if (c) {
+    up.disabled = dn.disabled = true;
+    const paid = c.price != null ? `${c.call === 'up' ? 'YES' : 'NO'} ${c.price.toFixed(c.price % 1 ? 1 : 0)}¢` : 'no seller';
+    msg.textContent = `🔒 ${c.call.toUpperCase()} · ${paid} · ${pad(Math.floor(c.secs_left / 60))}:${pad(Math.floor(c.secs_left) % 60)} left`; msg.style.color = 'var(--teal)';
+    msg.title = `Locked: you called ${c.call.toUpperCase()} with ${pad(Math.floor(c.secs_left / 60))}:${pad(Math.floor(c.secs_left) % 60)} left. Kalshi YES bid/ask was ${c.yes_bid}¢ / ${c.yes_ask}¢.`; return;
+  }
+  up.disabled = dn.disabled = calls.busy || !calls.ok;
+  msg.textContent = calls.busy ? 'Your call · saving…' : calls.err || (calls.ok ? 'Your call · locks on click' : 'Your call · connecting…'); msg.title = calls.err;
+  msg.style.color = calls.err ? 'var(--amber)' : '';
+}
+const BUCKETS = [['10+ min', 600, 1e9], ['5–10 min', 300, 600], ['1–5 min', 60, 300], ['<1 min', -1, 60]];
+const usd = c => `${c >= 0 ? '+' : '−'}$${(Math.abs(c) / 100).toFixed(2)}`;
+function renderCalls() {
+  if (location.protocol === 'file:' || !calls.ok) {
+    $('cWarn').textContent = location.protocol === 'file:' ? 'Run server.py to make calls. They are saved in recorder.db.' : 'Loading your calls…';
+    $('csv').classList.toggle('off', location.protocol === 'file:'); drawPnl([]); return;
+  }
+  const rows = calls.rows, S = rows.filter(r => r.won != null), n = S.length, wins = S.filter(r => r.won).length;
+  const pending = rows.length - n, Fl = S.filter(r => r.pnl != null), pnl = Fl.reduce((a, r) => a + r.pnl, 0);
+  $('cN').textContent = num0(rows.length);
+  $('cNs').textContent = `${num0(n)} done${pending ? ` · ${pending} open` : ''}`;
+  $('cWin').textContent = n ? (wins / n * 100).toFixed(1) + '%' : '—';
+  $('cWinS').textContent = n ? `${num0(wins)}/${num0(n)} · flip 50%` : 'coin flip = 50%';
+  $('cPnl').textContent = Fl.length ? usd(pnl) : '—'; $('cPnl').style.color = !Fl.length ? '' : pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  $('cPnlS').textContent = Fl.length ? `${usd(pnl / Fl.length)}/trade` : 'after fees';
+  const be = Fl.length ? Fl.reduce((a, r) => a + r.price + r.fee, 0) / Fl.length : null;
+  $('cBe').textContent = be != null ? be.toFixed(1) + '%' : '—';
+  // honest sample-size check: the range a pure coin flipper lands in 95% of the time at this many calls
+  const half = n ? 196 * Math.sqrt(.25 / n) : 0, lo = Math.max(0, 50 - half), hi = Math.min(100, 50 + half), wr = n ? wins / n * 100 : 0;
+  const rng = `${lo.toFixed(0)}–${hi.toFixed(0)}%`, w = $('cWarn');
+  if (!n) { w.className = 'cwarn few'; w.innerHTML = '<b>No scored calls yet.</b> Click Up or Down on the current window. You need about 200 calls before this means anything.'; }
+  else if (n < 200) { w.className = 'cwarn few'; w.innerHTML = `<b>⚠ Too few calls to mean anything (${num0(n)} of ~200).</b> At ${num0(n)} calls a pure coin flip scores anywhere from ${rng}, so a streak like this can be luck.`; }
+  else if (wr <= hi && wr >= lo) { w.className = 'cwarn'; w.innerHTML = `<b>Inside coin-flip range</b> (${rng} at ${num0(n)} calls): no evidence of skill yet.`; }
+  else if (wr > hi) { w.className = 'cwarn good'; w.innerHTML = `<b>Above coin-flip range</b> (${rng} at ${num0(n)} calls). Profit is the real test: your prices need ${be != null ? be.toFixed(1) + '%' : '—'} to break even.`; }
+  else { w.className = 'cwarn bad'; w.innerHTML = `<b>Below coin-flip range</b> (${rng} at ${num0(n)} calls): these calls do worse than chance.`; }
+  $('cSplit').innerHTML = BUCKETS.map(([label, a, b]) => { const g = S.filter(r => r.secs_left > a && r.secs_left <= b), k = g.filter(r => r.won).length;
+    return `<div class="cs${g.length < 30 ? ' thin' : ''}" title="Win rate when you called with ${label} left: ${k} right of ${g.length}${g.length < 30 ? ' (under 30 calls: too few to read anything into)' : ''}"><div class="k">${label} left</div>`
+      + `<div class="v">${g.length ? (k / g.length * 100).toFixed(0) + '%' : '—'} <small>of ${g.length}</small></div></div>`; }).join('');
+  drawPnl(Fl);
+}
+function drawPnl(Fl) {
+  const [ctx, W, H] = fit($('pnl')); ctx.clearRect(0, 0, W, H);
+  ctx.font = F(9.5); ctx.fillStyle = '#6b7a83';
+  if (Fl.length < 2) { ctx.textAlign = 'center'; ctx.fillText('Profit line starts after 2 scored calls', W / 2, H / 2 + 3*U); ctx.textAlign = 'left'; return; }
+  let run = 0; const pts = [0, ...Fl.map(r => run += r.pnl)];
+  ctx.fillText('RUNNING PAPER PROFIT', 4*U, 9*U);
+  const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), span = (hi - lo) || 100;
+  const L = 4*U, R = W - 58*U, T = 14*U, B = H - 4*U, X = i => L + i / (pts.length - 1) * (R - L), Y = v => B - (v - lo) / span * (B - T);
+  ctx.strokeStyle = 'rgba(150,165,175,.35)'; ctx.setLineDash([3*U, 3*U]); ctx.lineWidth = 1*U;
+  ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(R, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillText('$0', R + 6*U, Y(0) + 3*U);
+  const col = run >= 0 ? '61,220,132' : '255,77,94';
+  ctx.beginPath(); pts.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1.6*U; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.lineTo(X(pts.length - 1), Y(0)); ctx.lineTo(X(0), Y(0)); ctx.closePath(); ctx.fillStyle = `rgba(${col},.12)`; ctx.fill();
+  const ly = Math.abs(Y(run) - Y(0)) < 12*U ? Y(run) + (run >= 0 ? -8 : 8)*U : Y(run);
+  ctx.font = F(10, true); ctx.fillStyle = `rgb(${col})`; ctx.fillText(usd(run), R + 6*U, ly + 3*U);
+}
+
 // ---------- One dataset for every count on the page ----------
 // Recorded windows = closed 15-minute windows with stand-in prices. When Kalshi results are available,
 // only windows that also have a Kalshi result count, so "agrees X of N" always uses the same N.
@@ -504,15 +647,25 @@ function renderPanels() {
     $('sbAgree').textContent = '—'; $('sbAgreeS').textContent = 'run server.py for Kalshi';
     $('sbGap').textContent = '—'; $('sbGapS').textContent = 'run server.py for Kalshi';
   }
-  const dTxt = days.toFixed(1);
-  $('sbDay').textContent = days >= 7 ? `${dTxt} days` : `Day ${dTxt} of 7`;
-  $('sbBar').style.width = Math.min(100, days / 7 * 100) + '%';
-  $('sbDayS').textContent = days >= 7 ? 'Goal reached · ready for Phase 3: model + backtest' : `${(7 - days).toFixed(1)} days to go`;
+  const dTxt = days.toFixed(1), cov = state.db && state.db.coverage;
+  if (cov) {   // recorder running: count days that really have 5-second data (95%+ of the day's samples)
+    const f = cov.full_days;
+    $('sbDayK').textContent = '5-second data (goal: 7 full days)';
+    $('sbDay').textContent = `${f} full day${f === 1 ? '' : 's'}`;
+    $('sbBar').style.width = Math.min(100, (f + Math.min(cov.today_pct, 100) / 100) / 7 * 100) + '%';
+    $('sbDayS').textContent = `today ${cov.today_pct.toFixed(0)}% so far${cov.partial_days ? ` · ${cov.partial_days} partial day${cov.partial_days === 1 ? '' : 's'}` : ''} · ${dTxt} days of 1-min history`;
+  } else {
+    $('sbDayK').textContent = 'Price history (15-min windows)';
+    $('sbDay').textContent = days >= 7 ? `${dTxt} days` : `Day ${dTxt} of 7`;
+    $('sbBar').style.width = Math.min(100, days / 7 * 100) + '%';
+    $('sbDayS').textContent = 'no 5-second data yet · start the recorder to collect it';
+  }
 
   $('tiles').innerHTML = ks.slice(-35).reverse().map(k => { const u = isUp(k), d = delta(k), y = yesOpen[k.t];
     const base = settled.get(k.t)?.strike ?? k.o, pct = d / base * 100;
     const sub = y != null ? `YES ${Math.round(y)}¢ at open` : `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`;
-    return `<div class="tile ${u?'up':'down'}" data-t="${k.t}"><div class="tt"><span>${hhmm(k.t)}</span><span>${u?'▲':'▼'}</span></div>`
+    const c = calls.byWin.get(k.t), mark = !c ? '' : `<span class="mc ${c.won == null ? 'wait' : c.won ? 'ok' : 'bad'}" title="You called ${c.call.toUpperCase()}${c.won == null ? ' · waiting for Kalshi' : c.won ? ' · right' : ' · wrong'}"><i class="${c.call}"></i>${c.won == null ? '…' : c.won ? '✓' : '✗'}</span>`;
+    return `<div class="tile ${u?'up':'down'}" data-t="${k.t}"><div class="tt"><span>${hhmm(k.t)}</span><span>${mark}${u?'▲':'▼'}</span></div>`
       + `<div class="tv">${money(d)}</div><div class="td">${sub}</div></div>`; }).join('');
 
   const mine = Object.keys(notes).length, nNotes = n + mine, links = Math.max(0, n - 1) + mine;
@@ -733,7 +886,9 @@ function findWindow(t) { return state.c15.find(k => k.t === t); }
 function describe(k) { const s = settled.get(k.t), up = isUp(k), d = delta(k);
   return `${et(k.t).date} ${hhmm(k.t)}–${hhmm(k.t+WIN)} ET · <b style="color:${up?'#3ddc84':'#ff4d5e'}">${up?'▲ UP':'▼ DOWN'} ${d>=0?'+':'−'}$${Math.abs(d).toFixed(2)}</b>`
     + (s ? `<br>Kalshi target ${fmt(s.strike)} → ${fmt(s.exp)}` : '') + `<br>Stand-in ${fmt(k.o)} → ${fmt(k.c)}${missed(k) ? ' · stand-in missed' : ''}`
-    + (yesOpen[k.t] != null ? `<br>Yes at open ${yesOpen[k.t].toFixed(1)}¢` : '') + (notes[k.t] ? '<br>📝 has a note' : ''); }
+    + (yesOpen[k.t] != null ? `<br>Yes at open ${yesOpen[k.t].toFixed(1)}¢` : '') + (notes[k.t] ? '<br>📝 has a note' : '')
+    + (calls.byWin.has(k.t) ? (c => `<br>Your call: <b>${c.call.toUpperCase()}</b>${c.price != null ? ` at ${c.price.toFixed(1)}¢` : ''}, ${Math.round(c.secs_left / 60)} min left`
+        + (c.won == null ? ' · waiting for Kalshi' : ` · ${c.won ? '✓ right' : '✗ wrong'}${c.pnl != null ? ` (${usd(c.pnl)})` : ''}`))(calls.byWin.get(k.t)) : ''); }
 const modal = {};
 function openNote(k) { if (!k) return; modal.key = k.t; tip.style.display = 'none';
   $('mTitle').textContent = `${et(k.t).date} · ${hhmm(k.t)}–${hhmm(k.t+WIN)} ET`;
@@ -752,6 +907,8 @@ for (const id of ['torus', 'vault']) {
 for (const id of ['tiles', 'recent']) $(id).addEventListener('click', e => { const el = e.target.closest('[data-t]'); if (el) openNote(findWindow(+el.dataset.t)); });
 window.addEventListener('pointerup', () => { view.dragging = false; });
 $('mClose').onclick = () => $('modal').classList.remove('open');
+$('callUp').onclick = () => makeCall('up'); $('callDown').onclick = () => makeCall('down');
+addEventListener('resize', () => renderCalls());
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').classList.remove('open'); };
 addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('open'); });
 $('mSave').onclick = () => { const v = $('mNote').value.trim(); if (v) notes[modal.key] = v; else delete notes[modal.key];
@@ -762,9 +919,9 @@ function frame(t) { if (!document.hidden) { drawChart(t); drawTorus(t); drawVaul
 (async () => {
   try { await loadHistory(); } catch { simulate(); }
   dataVersion++;
-  await Promise.all([pollPrice(), pollMarket(), pollSettled()]); recordYesOpen(); buildTape(); updateSide(); renderPanels();
+  await Promise.all([pollPrice(), pollMarket(), pollSettled(), loadCalls()]); recordYesOpen(); buildTape(); updateSide(); renderPanels(); updateCallUI(); renderCalls();
   setInterval(pollPrice, 5000); setInterval(async () => { await pollMarket(); recordYesOpen(); }, 5000);
-  setInterval(updateSide, 1000); setInterval(() => { buildTape(); renderPanels(); }, 5000); setInterval(pollSettled, 60000);
+  setInterval(() => { updateSide(); updateCallUI(); }, 1000); setInterval(loadCalls, 30000); setInterval(() => { buildTape(); renderPanels(); }, 5000); setInterval(pollSettled, 60000);
   setInterval(() => loadHistory().then(() => dataVersion++).catch(()=>{}), 5*60000);
   requestAnimationFrame(frame);
 })();

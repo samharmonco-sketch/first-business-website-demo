@@ -223,16 +223,25 @@ def backfill():
         # 1) 1-minute candles, skipping stretches already stored
         def have(ex, a, b):
             return db.execute("SELECT COUNT(*) FROM candles1m WHERE exchange = ? AND ts >= ? AND ts < ?", (ex, a, b)).fetchone()[0]
-        for a in range(since, now, 1000 * 60):
-            if stop.is_set(): return
-            if have("bitstamp", a, a + 60000) < 950:
-                save_candles(db, "bitstamp", candles_bitstamp(start=a), now)
-        for a in range(since, now, 300 * 60):
-            if stop.is_set(): return
-            if have("coinbase", a, a + 18000) < 280:
-                save_candles(db, "coinbase", candles_coinbase(a, a + 300 * 60 - 60), now)
-                time.sleep(0.25)
-        save_candles(db, "kraken", candles_kraken(), now)
+        # each exchange on its own: one exchange failing must not stop the others or the Kalshi steps below
+        def bitstamp_all():
+            for a in range(since, now, 1000 * 60):
+                if stop.is_set(): return
+                if have("bitstamp", a, a + 60000) < 950:
+                    save_candles(db, "bitstamp", candles_bitstamp(start=a), now)
+        def coinbase_all():
+            for a in range(since, now, 300 * 60):
+                if stop.is_set(): return
+                if have("coinbase", a, a + 18000) < 280:
+                    save_candles(db, "coinbase", candles_coinbase(a, a + 300 * 60 - 60), now)
+                    time.sleep(0.25)
+        for name, job in (("bitstamp", bitstamp_all), ("coinbase", coinbase_all),
+                          ("kraken", lambda: save_candles(db, "kraken", candles_kraken(), now))):
+            try:
+                job()
+            except Exception as e:
+                log.warning("backfill: %s 1-minute candles failed (%s); will retry in 6 hours", name, e)
+        if stop.is_set(): return
         log.info("backfill: 1-minute candles done")
 
         # 2) settled Kalshi windows, paging back with the cursor
@@ -276,11 +285,60 @@ def backfill():
         db.close()
 
 
+LOCK_PATH = os.path.join(HERE, "recorder.lock")
+stop_reason = ["unknown"]
+
+
+def on_signal(signum, _frame):
+    stop_reason[0] = signal.Signals(signum).name
+    stop.set()
+
+
+def single_instance():
+    """Only one recorder may write at a time. If another copy is running (for example one started by hand
+    in Terminal while the background service is installed), wait quietly until it exits, then take over."""
+    try:
+        import fcntl
+    except ImportError:          # Windows: no lock, just run
+        return None
+    f = open(LOCK_PATH, "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log.info("another recorder is already running; this one (pid %d) will wait and take over when it stops", os.getpid())
+        while not stop.is_set():
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                stop.wait(5)
+        if stop.is_set():
+            return None
+    f.seek(0)
+    f.truncate()
+    f.write(str(os.getpid()))
+    f.flush()
+    return f
+
+
+def started_by():
+    if os.environ.get("XPC_SERVICE_NAME", "").startswith("com.btcdashboard"):
+        return "launchd (background service)"
+    return "Terminal / by hand" if sys.stdin and sys.stdin.isatty() else "another program"
+
+
 def main():
     setup_logging()
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    for sig in ("SIGTERM", "SIGHUP", "SIGINT"):
+        if hasattr(signal, sig):
+            signal.signal(getattr(signal, sig), on_signal)
+    log.info("recorder starting (pid %d, started by %s, python %s)", os.getpid(), started_by(), sys.executable)
+    lock = single_instance()
+    if stop.is_set():
+        log.info("recorder stopped while waiting (signal %s)", stop_reason[0])
+        return
     db = store.connect()
-    log.info("recorder starting, database: %s", store.DB_PATH)
+    log.info("database: %s", store.DB_PATH)
     def backfill_loop():
         while not stop.is_set():
             backfill()
@@ -310,12 +368,12 @@ def main():
         if next_tick < time.time():          # fell behind (sleep, network stall): resync instead of bursting
             next_tick = time.time() + INTERVAL
         stop.wait(max(0, next_tick - time.time()))
-    log.info("recorder stopped")
+    log.info("recorder stopped (signal %s, pid %d, started by %s)", stop_reason[0], os.getpid(), started_by())
 
 
 if __name__ == "__main__":
     try:
         main()
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:      # only if Ctrl+C arrives before the signal handlers are set
         stop.set()
         print("\nStopped.")

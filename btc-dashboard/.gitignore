@@ -3,3 +3,5 @@ recorder.db-wal
 recorder.db-shm
 recorder.log*
 __pycache__/
+recorder.lock
+recorder-crash.log
