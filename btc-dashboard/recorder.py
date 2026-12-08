@@ -214,6 +214,51 @@ def refresh_recent_candles(db):
             log.warning("recent %s candles failed: %s", name, e)
 
 
+# ---------- Kalshi 1-minute history (research) ----------
+def kalshi_minutes(db, batch=24):
+    todo = db.execute("SELECT w.open_ts, w.close_ts, w.ticker FROM windows w LEFT JOIN kalshi1m_fetched f ON f.open_ts = w.open_ts "
+                      "WHERE f.open_ts IS NULL AND w.close_ts <= ? AND w.result IS NOT NULL AND w.ticker IS NOT NULL "
+                      "ORDER BY w.open_ts DESC", (int(time.time()) - 60,)).fetchall()
+    if not todo:
+        return
+    log.info("backfill: fetching Kalshi 1-minute history for %d windows", len(todo))
+    d = lambda v: round(float(v) * 100, 2) if v not in (None, "") else None
+    done = 0
+    # Kalshi counts (markets x minutes spanned) against a 10,000-candle limit, so size each batch by its span
+    chunks, cur = [], []
+    for w in sorted(todo):
+        trial = cur + [w]
+        if cur and (len(trial) > batch or len(trial) * ((trial[-1][1] - trial[0][0]) // 60 + 2) > 9000):
+            chunks.append(cur)
+            trial = [w]
+        cur = trial
+    if cur:
+        chunks.append(cur)
+    for chunk in reversed(chunks):           # newest first
+        if stop.is_set():
+            return
+        by_ticker = {t: (o, c) for o, c, t in chunk}
+        j = get_json(f"{KALSHI}/markets/candlesticks?market_tickers={','.join(by_ticker)}"
+                     f"&start_ts={chunk[0][0]}&end_ts={chunk[-1][1]}&period_interval=1", timeout=30)
+        now = int(time.time())
+        for m in j.get("markets", []):
+            o, c = by_ticker.get(m.get("market_ticker"), (None, None))
+            if o is None:
+                continue
+            rows = [(o, k["end_period_ts"], d((k.get("yes_bid") or {}).get("close_dollars")), d((k.get("yes_ask") or {}).get("close_dollars")),
+                     d((k.get("price") or {}).get("close_dollars")), fnum(k.get("volume_fp")), fnum(k.get("open_interest_fp")))
+                    for k in m.get("candlesticks", []) if o < k.get("end_period_ts", 0) <= c]
+            db.executemany("INSERT OR REPLACE INTO kalshi1m VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+            db.execute("INSERT OR REPLACE INTO kalshi1m_fetched VALUES (?, ?, ?)", (o, len(rows), now))
+            first = next((r for r in rows if r[1] == o + 60), None)
+            if first and first[3] is not None:
+                db.execute("UPDATE windows SET yes_open = ?, yes_open_src = 'kalshi-1m' WHERE open_ts = ? AND yes_open IS NULL", (first[3], o))
+            done += 1
+        db.commit()
+        time.sleep(1.0)
+    log.info("backfill: Kalshi 1-minute history saved for %d windows", done)
+
+
 # ---------- background backfill ----------
 def backfill():
     db = store.connect()
@@ -258,7 +303,14 @@ def backfill():
                 break
         log.info("backfill: %d settled windows; stand-ins for %d", n, store.compute_standins(db, int(time.time())))
 
-        # 3) YES price one minute after open, from Kalshi's 1-minute price history (newest first, ~1 request/second)
+        # 3) Kalshi's minute-by-minute YES bid/ask for every window (for the research lab), in batches of
+        #    24 windows per request (Kalshi allows 10,000 candles per call). Also fills YES-at-open.
+        try:
+            kalshi_minutes(db)
+        except Exception as e:
+            log.warning("backfill: Kalshi 1-minute history failed (%s); falling back to YES-at-open only", e)
+
+        # 3b) fallback: YES price one minute after open, one window per request (~1 request/second)
         todo = db.execute("SELECT open_ts, ticker FROM windows WHERE yes_open IS NULL AND close_ts <= ? "
                           "ORDER BY open_ts DESC", (int(time.time()),)).fetchall()
         log.info("backfill: fetching YES-at-open for %d windows", len(todo))

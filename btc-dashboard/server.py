@@ -79,6 +79,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.calls_get()
         if url.path == "/api/calls.csv":
             return self.calls_csv()
+        if url.path in ("/api/research/calibration", "/api/research/runs"):
+            return self.research(url.path.rsplit("/", 1)[1])
         if url.path == "/":
             self.path = "/index.html"
         return super().do_GET()
@@ -114,6 +116,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_json(data)
         except Exception as e:
             self.send_json({"error": type(e).__name__}, 500)
+
+    # ---------- Research lab (read-only; backtests are run with research/lab.py) ----------
+    research_cache = {}
+
+    def research(self, kind):
+        import store
+        from research import engine
+        if not os.path.exists(store.DB_PATH):
+            return self.send_json({"error": "no recorder database yet"}, 404)
+        try:
+            hit = Handler.research_cache.get(kind)
+            if kind == "calibration" and hit and time.time() - hit[0] < 600:   # heavy-ish: cache 10 minutes
+                return self.send_json(hit[1])
+            conn = store.connect(readonly=True)
+            try:
+                data = engine.calibration_payload(conn) if kind == "calibration" else engine.latest_runs(conn)
+            finally:
+                conn.close()
+            Handler.research_cache[kind] = (time.time(), data)
+            self.send_json(data)
+        except Exception as e:
+            self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     # ---------- My calls ----------
     def local_request(self):

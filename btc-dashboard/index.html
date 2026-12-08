@@ -161,6 +161,22 @@
   button{background:#172026;color:var(--text);border:1px solid var(--line);border-radius:5px;font:inherit;padding:6px 12px;cursor:pointer;text-transform:uppercase;font-size:11px}
   button.primary{background:var(--teal);color:#000;border-color:var(--teal);font-weight:700}
   #torus,#vault{cursor:crosshair}
+  /* research lab overlay (closed unless opened) */
+  .labbtn{color:var(--teal);text-decoration:none;border:1px solid #2a6b5e;border-radius:4px;padding:0 6px;font-weight:700}
+  .labbtn:hover{background:rgba(79,224,192,.12)}
+  .lab{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20}
+  .lab.open{display:flex}
+  .labcard{background:var(--panel);border:1px solid var(--line2);border-radius:8px;width:min(1180px,96vw);max-height:94vh;overflow:auto;padding:18px 20px;font-size:12px;display:flex;flex-direction:column;gap:12px}
+  .labcard h3{font-size:14px;color:#fff;display:flex;justify-content:space-between;align-items:center}
+  .labcard .lsub{color:var(--mid);line-height:1.5}
+  .labcard svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px}
+  .labcard table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  .labcard th{color:var(--dim);font-size:10px;text-transform:uppercase;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  .labcard td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .labcard th:first-child,.labcard td:first-child,.labcard td.vd{text-align:left}
+  .labcard .vd{font-weight:800} .vd.pass{color:var(--green)} .vd.luck{color:var(--amber)} .vd.lose{color:var(--red)} .vd.few{color:var(--dim)}
+  .labcard .mode{font-size:10px;font-weight:800;padding:1px 6px;border-radius:3px;background:#26303a;color:var(--mid)} .mode.holdout{background:#2a6b5e;color:#dffcf4}
+  .labcard code{background:#0a0d10;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
   #unit{position:absolute;visibility:hidden;width:calc(1000 * var(--u));height:0}
   @media (max-width:900px){
     :root{--u:1px}
@@ -179,7 +195,7 @@
 <header class="panel hdr">
   <div class="brandwrap">
     <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#06331b" stroke-width="2.2" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg></div>
-    <div><div class="brand">KALSHI BRAIN <span class="teal">// KXBTC15M</span></div><div class="sub">PHASE 2 · DATA RECORDER &nbsp;&nbsp; READ-ONLY · NO ORDERS</div></div>
+    <div><div class="brand">KALSHI BRAIN <span class="teal">// KXBTC15M</span></div><div class="sub">PHASE 2 · DATA RECORDER &nbsp;&nbsp; READ-ONLY · NO ORDERS &nbsp;&nbsp;<a class="labbtn" id="labBtn" href="#">RESEARCH LAB ↗</a></div></div>
   </div>
   <div class="hstats">
     <div class="hstat big"><div class="k">BTC · Stand-in</div><div class="v" id="hPrice">—</div><div class="s" id="hChg">—</div></div>
@@ -276,6 +292,17 @@
   </section>
 </main>
 
+<div class="lab" id="lab"><div class="labcard">
+  <h3><span>RESEARCH LAB <span class="teal">// HOW OFTEN DOES THE PRICE TELL THE TRUTH?</span></span><button id="labClose">Close</button></h3>
+  <div class="lsub" id="labCalNote">Loading…</div>
+  <div id="labSvg"></div>
+  <div class="lsub"><b style="color:#fff">Backtests</b> (latest run of each strategy). Run them on your Mac with
+    <code>python3 research/lab.py starters</code> (training data) and <code>--final</code> (the holdout, once per strategy).</div>
+  <div id="labRuns"></div>
+  <div class="lsub" id="labRules">Honesty rules: train on the oldest 70%, test once on the newest 30%, no future data (checked by
+    <code>lab.py selftest</code>), one trade per window, real Kalshi ask plus fees. Under 30 trades means nothing; the luck test gets stricter
+    with every strategy that has used the holdout.</div>
+</div></div>
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal">
   <div class="mcard">
@@ -913,6 +940,35 @@ $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').classList.re
 addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('open'); });
 $('mSave').onclick = () => { const v = $('mNote').value.trim(); if (v) notes[modal.key] = v; else delete notes[modal.key];
   localStorage.setItem('xbtc15m-notes', JSON.stringify(notes)); $('modal').classList.remove('open'); renderPanels(); };
+
+// ---------- Research lab overlay (read-only) ----------
+async function openLab(e) {
+  e && e.preventDefault(); $('lab').classList.add('open');
+  if (location.protocol === 'file:') { $('labCalNote').textContent = 'Run server.py to see the research lab.'; return; }
+  const day = t => t ? new Date(t * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
+  try {
+    const c = await getJSON('/api/research/calibration', 30000);
+    $('labCalNote').innerHTML = `<b style="color:#fff">Calibration</b>: does a YES price of 30¢ really mean Up wins 30% of the time? `
+      + `Training data only (${num0(c.train_windows)} windows, ${day(c.train_from)} – ${day(c.train_to)}); the newest ${num0(c.holdout_windows)} are the holdout and aren't shown. `
+      + `${c.flagged} of ${c.cells} cells are flagged; about ${c.by_chance} would be by luck alone, so a flag is an idea to backtest, not a finding.`;
+    $('labSvg').innerHTML = c.svg;
+  } catch { $('labCalNote').textContent = 'Calibration needs the recorder database with Kalshi 1-minute history (the recorder downloads it in the background).'; $('labSvg').innerHTML = ''; }
+  try {
+    const r = await getJSON('/api/research/runs', 15000);
+    const cls = v => /PASS|PROMISING/.test(v) ? 'pass' : /LUCK/.test(v) ? 'luck' : /LOSES/.test(v) ? 'lose' : 'few';
+    $('labRuns').innerHTML = !r.runs.length ? '<div class="lsub">No backtests yet.</div>' : '<table><tr><th>Strategy</th><th>Data</th><th>Trades</th><th>Win rate</th><th>Break-even</th><th>Profit</th><th>Per trade</th><th>Max drawdown</th><th>Worst streak</th><th>p</th><th>Verdict</th></tr>'
+      + r.runs.map(m => `<tr><td title="${esc(JSON.stringify(m.rule))}">${esc(m.name)}</td><td><span class="mode ${m.mode}">${m.mode.toUpperCase()}</span></td>`
+        + (m.trades ? `<td>${m.trades}</td><td>${(m.win_rate * 100).toFixed(1)}%</td><td>${(m.breakeven * 100).toFixed(1)}%</td><td style="color:${m.profit >= 0 ? 'var(--green)' : 'var(--red)'}">${m.profit >= 0 ? '+' : '−'}$${Math.abs(m.profit).toFixed(2)}</td>`
+          + `<td>${m.per_trade >= 0 ? '+' : '−'}${Math.abs(m.per_trade).toFixed(1)}¢</td><td>$${m.max_drawdown.toFixed(2)}</td><td>${m.worst_streak}</td><td>${m.p_value.toFixed(3)}</td>`
+          : '<td>0</td><td colspan="7"></td>')
+        + `<td class="vd ${cls(m.verdict)}" title="${esc(m.plain || '')}">${m.verdict}</td></tr>`).join('') + '</table>'
+      + `<div class="lsub" style="margin-top:6px">${r.holdout_used} strateg${r.holdout_used === 1 ? 'y has' : 'ies have'} used the holdout. TRAIN results are in-sample and flattering; only HOLDOUT counts.</div>`;
+  } catch { $('labRuns').innerHTML = ''; }
+}
+$('labBtn').addEventListener('click', openLab);
+$('labClose').onclick = () => $('lab').classList.remove('open');
+$('lab').onclick = e => { if (e.target.id === 'lab') $('lab').classList.remove('open'); };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('lab').classList.remove('open'); });
 
 // ---------- Main loop ----------
 function frame(t) { if (!document.hidden) { drawChart(t); drawTorus(t); drawVault(t); } requestAnimationFrame(frame); }

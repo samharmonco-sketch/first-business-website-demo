@@ -5,3 +5,4 @@ recorder.log*
 __pycache__/
 recorder.lock
 recorder-crash.log
+research/reports/

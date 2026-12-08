@@ -10,6 +10,7 @@ Read-only. It shows prices and Kalshi market data; it never places orders and ne
 | `store.py` | Database layout and the stand-in price calculation (used by both of the above) |
 | `install-mac.sh` / `uninstall-mac.sh` | Start or stop the recorder automatically on a Mac |
 | `status-mac.sh` | Shows whether the background recorder is running |
+| `research/` | Research lab: calibration, backtests with honesty rules. See `research/README.md` |
 
 ## View the dashboard
 
@@ -81,6 +82,11 @@ not for profit.
 Fewer than about 200 calls tells you almost nothing: at 50 calls a pure coin flip lands anywhere from 36% to 64%.
 The panel shows that range for your number of calls, so a lucky streak doesn't fool you.
 
+## Research lab
+
+`research/` tests whether any rule could beat these markets after fees. It uses training data, a one-time holdout test
+and a no-look-ahead check. Start with `research/README.md`. On the dashboard, click **RESEARCH LAB ↗** (next to the title).
+
 ## What gets recorded
 
 - **Every 5 seconds** (`samples` table): Coinbase, Kraken and Bitstamp prices, their median (the stand-in), the
@@ -88,8 +94,8 @@ The panel shows that range for your number of calls, so a lucky streak doesn't f
 - **Your calls** (`calls` table): see My calls above.
 - **Every window** (`windows` table): Kalshi target, official settlement value and result, YES ask one minute after
   open, and the stand-in 60-second averages at open and close.
-- **On start and every 6 hours**: 14 days of 1-minute exchange prices, settled Kalshi windows and YES-at-open,
-  filling any gaps.
+- **On start and every 6 hours**: 14 days of 1-minute exchange prices, settled Kalshi windows, and Kalshi's
+  minute-by-minute YES bid/ask for every window (`kalshi1m`, used by the research lab), filling any gaps.
 
 The stand-in copies how Kalshi settles: the average price over the 60 seconds before the window opens or closes.
 It uses the 5-second samples when they exist, otherwise 1-minute prices.

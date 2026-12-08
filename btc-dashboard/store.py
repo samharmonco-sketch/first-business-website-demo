@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS windows (          -- one row per 15-minute Kalshi ma
   updated      INTEGER
 );
 CREATE INDEX IF NOT EXISTS windows_close ON windows(close_ts);
+CREATE TABLE IF NOT EXISTS kalshi1m (         -- Kalshi's own 1-minute history for each window (for research)
+  open_ts INTEGER,                            -- the window
+  ts      INTEGER,                            -- end of the minute (unix seconds); prices are as of this moment
+  yes_bid REAL, yes_ask REAL,                 -- closing YES bid/ask of that minute (cents)
+  price   REAL,                               -- last traded YES price (cents), if any
+  volume  REAL, open_interest REAL,
+  PRIMARY KEY (open_ts, ts)
+);
+CREATE TABLE IF NOT EXISTS kalshi1m_fetched (open_ts INTEGER PRIMARY KEY, n INTEGER, fetched INTEGER);
 CREATE TABLE IF NOT EXISTS calls (            -- "My calls": one Up/Down call per window, locked once made
   open_ts      INTEGER PRIMARY KEY,           -- the window called (one call per window)
   close_ts     INTEGER,
