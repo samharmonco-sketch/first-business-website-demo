@@ -1,0 +1,5 @@
+recorder.db
+recorder.db-wal
+recorder.db-shm
+recorder.log*
+__pycache__/

@@ -325,12 +325,14 @@ function simulate() {
 function simTick() { state.price *= 1 + (Math.random() - .5) * .0004; return state.price; }
 
 async function loadHistory() {
-  const [a, b] = await Promise.all([loadCandles(900), loadCandles(60)]);
-  if (!a.data.length || !b.data.length) { simulate(); return; }
+  // history comes from the recorder database when it exists (it keeps growing); otherwise from the exchanges (~10 days)
+  const fromDb = await loadFromDb();
+  const [a, b] = await Promise.all([fromDb ? null : loadCandles(900), loadCandles(60)]);
+  if (!fromDb && (!a.data.length || !b.data.length)) { simulate(); return; }
   state.simulated = false;
-  state.c15 = a.data;   // no cap: everything the exchanges return (Bitstamp gives ~10 days)
+  if (!fromDb) state.c15 = a.data;
   state.c1 = b.data.slice(-60);
-  state.sources = a.names;
+  state.sources = b.names;
 }
 
 async function pollPrice() {
@@ -382,8 +384,25 @@ function currentWindow() { const ws = Math.floor(Date.now()/WIN)*WIN; return sta
 
 // ---------- Kalshi results for past windows (via server.py) ----------
 const settled = new Map();   // window open time (ms) -> { strike, exp, up }
+// Recorder database (via server.py): windows with stand-in 60-s averages, Kalshi results and YES at open.
+async function loadFromDb() {
+  if (location.protocol === 'file:') return false;
+  try {
+    const [w, st] = await Promise.all([getJSON('/api/db/windows', 20000), getJSON('/api/db/status', 8000)]);
+    if (!w.rows.length) return false;
+    const cur = currentWindow();
+    const rows = w.rows.map(r => ({ t: r[0], o: r[2], c: r[3], h: Math.max(r[2], r[3]), l: Math.min(r[2], r[3]) }));
+    for (const r of w.rows) {
+      if (r[6] === 'yes' || r[6] === 'no') settled.set(r[0], { strike: r[4], exp: r[5], up: r[6] === 'yes' });
+      if (r[7] != null) yesOpen[r[0]] = r[7];
+    }
+    state.c15 = rows; if (cur && cur.t > rows.at(-1).t) state.c15.push(cur);
+    state.db = st; dataVersion++; return true;
+  } catch { return false; }
+}
 async function pollSettled() {
   if (location.protocol === 'file:') return;
+  if (state.db) { if (await loadFromDb()) { lastTapeKey = ''; buildTape(); renderPanels(); } return; }
   try {
     const j = await getJSON('/api/kalshi/markets?series_ticker=KXBTC15M&status=settled&limit=1000', 15000);
     for (const m of j.markets || []) {
@@ -396,22 +415,25 @@ async function pollSettled() {
 // "Yes at open" isn't in Kalshi's public data, so the page records it itself while it's open.
 const yesOpen = JSON.parse(localStorage.getItem('xbtc15m-yesopen') || '{}');
 function recordYesOpen() {
-  if (!market.ok || market.ya == null) return;
+  if (state.db || !market.ok || market.ya == null) return;   // the recorder does this when it's running
   const now = Date.now(), ws = Math.floor(now / WIN) * WIN;
-  if (now - ws < 90000 && yesOpen[ws] == null) { yesOpen[ws] = market.ya; localStorage.setItem('xbtc15m-yesopen', JSON.stringify(yesOpen)); }
+  if (now - ws >= 60000 && now - ws < 120000 && yesOpen[ws] == null)   // one minute after open, same as the recorder
+  { yesOpen[ws] = market.ya; localStorage.setItem('xbtc15m-yesopen', JSON.stringify(yesOpen)); }
 }
 
 // ---------- One dataset for every count on the page ----------
 // Recorded windows = closed 15-minute windows with stand-in prices. When Kalshi results are available,
 // only windows that also have a Kalshi result count, so "agrees X of N" always uses the same N.
+const VIS_DAYS = 14;
 let dataVersion = 0, dsCache = { key: '', list: [] };
 function dataset() {
   const now = Date.now(), key = `${dataVersion}|${state.c15.length}|${state.c15.at(-1)?.t}|${Math.floor(now / WIN)}|${settled.size}`;
   if (key === dsCache.key) return dsCache.list;
   let list = state.c15.filter(k => k.t + WIN <= now);
   if (settled.size) list = list.filter(k => settled.has(k.t));
-  const dates = [...new Set(list.map(k => et(k.t).date))];
-  dsCache = { key, list, dates, dayIdx: new Map(dates.map((d, i) => [d, i])) };
+  const vis = list.length ? list.filter(k => k.t > list.at(-1).t - VIS_DAYS * DAY) : list;   // spirals show the last 14 days
+  const dates = [...new Set(vis.map(k => et(k.t).date))];
+  dsCache = { key, list, vis, dates, allDates: new Set(list.map(k => et(k.t).date)).size, dayIdx: new Map(dates.map((d, i) => [d, i])) };
   return list;
 }
 const isUp = k => { const s = settled.get(k.t); return s ? s.up : k.c >= k.o; };
@@ -428,8 +450,9 @@ function updateSide() {
   $('progress').style.width = ((now - ws) / WIN * 100).toFixed(1) + '%';
   $('ends').textContent = `ENDS ${hhmm(ws + WIN)} ET`;
   const e = et(now, false); $('hClock').textContent = `${pad(e.h)}:${pad(e.m)}:${pad(e.s)}`;
-  $('hPill').textContent = state.simulated ? '● SIMULATED DATA' : '● RECORDER LIVE';
-  $('hPill').className = 'pill' + (state.simulated ? ' sim' : '');
+  const recOn = state.db && state.db.recorder_live;
+  $('hPill').textContent = state.simulated ? '● SIMULATED DATA' : recOn ? '● RECORDER LIVE' : state.db ? '● RECORDER STOPPED' : '● NO RECORDER';
+  $('hPill').className = 'pill' + (state.simulated || !recOn ? ' sim' : '');
   $('feeds').textContent = `${state.simulated ? 0 : state.sources.length}/3 FEEDS LIVE`;
   const w = currentWindow(), p = state.price; if (!w || !p) return;
 
@@ -467,7 +490,7 @@ function updateSide() {
 function renderPanels() {
   const ks = dataset(), n = ks.length; if (!n) return;
   const up = ks.filter(isUp).length, down = n - up;
-  const days = (ks.at(-1).t + WIN - ks[0].t) / DAY, loops = dsCache.dates.length;
+  const days = (ks.at(-1).t + WIN - ks[0].t) / DAY, loops = dsCache.allDates;
   $('sbWin').textContent = num0(n); $('sbWinS').textContent = `${num0(up)} up · ${num0(down)} down`;
   $('sbUp').textContent = (up / n * 100).toFixed(1) + '%';
   if (settled.size) {
@@ -476,7 +499,7 @@ function renderPanels() {
     const gOpen = ks.reduce((a, k) => a + (k.o - settled.get(k.t).strike), 0) / n;
     const ce = ks.filter(k => settled.get(k.t).exp != null);
     const gClose = ce.length ? ce.reduce((a, k) => a + Math.abs(k.c - settled.get(k.t).exp), 0) / ce.length : 0;
-    $('sbGap').textContent = `${gOpen >= 0 ? '+' : '−'}$${Math.abs(gOpen).toFixed(2)}`; $('sbGapS').textContent = `avg at open · ±$${gClose.toFixed(2)} at close`;
+    $('sbGap').textContent = `${gOpen >= 0 ? '+' : '−'}$${Math.abs(gOpen).toFixed(2)}`; $('sbGapS').textContent = state.db ? `avg at open · ±$${gClose.toFixed(2)} at close` : `±$${gClose.toFixed(2)} at close · 15-min prices`;
   } else {
     $('sbAgree').textContent = '—'; $('sbAgreeS').textContent = 'run server.py for Kalshi';
     $('sbGap').textContent = '—'; $('sbGapS').textContent = 'run server.py for Kalshi';
@@ -493,7 +516,8 @@ function renderPanels() {
       + `<div class="tv">${money(d)}</div><div class="td">${sub}</div></div>`; }).join('');
 
   const mine = Object.keys(notes).length, nNotes = n + mine, links = Math.max(0, n - 1) + mine;
-  $('brainN').textContent = `${num0(n)} WINDOWS`;
+  const nv = dsCache.vis.length;
+  $('brainN').textContent = nv < n ? `${num0(nv)} OF ${num0(n)} WINDOWS · LAST ${VIS_DAYS} DAYS` : `${num0(n)} WINDOWS`;
   $('vaultR').textContent = `${num0(nNotes)} NOTES · ${num0(links)} LINKS · LOCAL VAULT`;
   $('vNotes').textContent = num0(nNotes); $('vLinks').textContent = `${num0(links)} links`;
   $('vDays').textContent = dTxt; $('vDaysS').textContent = `over ${loops} dates`;
@@ -571,7 +595,7 @@ const UPC = '80,235,110', DNC = '255,75,85';
 
 function drawTorus(time) {
   const cv = $('torus'), [ctx, W, H] = fit(cv); ctx.clearRect(0,0,W,H);
-  const ks = dataset(), cur = currentWindow(); if (!ks.length) return;
+  dataset(); const ks = dsCache.vis, cur = currentWindow(); if (!ks.length) return;
   const all = cur && cur.t > ks.at(-1).t ? [...ks, cur] : ks;
   const dates = [...dsCache.dates]; if (cur && !dsCache.dayIdx.has(et(cur.t).date)) dates.push(et(cur.t).date);
   const idx = new Map(dates.map((d, i) => [d, i])), nd = dates.length;
@@ -669,7 +693,7 @@ function drawTorus(time) {
 // ---------- Vault: half-circle spiral, one loop per day, midnight at the top ----------
 function drawVault(time) {
   const cv = $('vault'), [ctx, W, H] = fit(cv); ctx.clearRect(0,0,W,H);
-  const ks = dataset(), cur = currentWindow(); if (!ks.length) return;
+  dataset(); const ks = dsCache.vis, cur = currentWindow(); if (!ks.length) return;
   const all = cur && cur.t > ks.at(-1).t ? [...ks, cur] : ks;
   const dates = [...dsCache.dates]; if (cur && !dsCache.dayIdx.has(et(cur.t).date)) dates.push(et(cur.t).date);
   const idx = new Map(dates.map((d, i) => [d, i])), nd = dates.length;
