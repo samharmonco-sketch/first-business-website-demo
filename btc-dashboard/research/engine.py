@@ -424,3 +424,36 @@ def latest_runs(db):
         return dict(runs=[], holdout_used=0)
     return dict(runs=[{**json.loads(js), "name": n, "mode": m, "ran_at": t} for n, m, t, js in rows],
                 holdout_used=holdout_count(db))
+
+
+# ---------------------------------------------------------------- improving without overfitting
+FOLDS = 4
+
+
+def walk_forward(train, up, down, folds=FOLDS):
+    """Per-period results on TRAIN, split by time into `folds` equal periods."""
+    size = len(train) // folds
+    out = []
+    for i in range(folds):
+        part = train[i * size:(i + 1) * size if i < folds - 1 else len(train)]
+        t = simulate(part, up, down)
+        out.append(dict(trades=len(t), per_trade=(sum(x["pnl"] for x in t) / len(t)) if t else 0.0))
+    return out
+
+
+def improve(train, grid, min_trades_per_fold=40):
+    """Try every variant of the grid on TRAIN only and pick a robust one:
+    profitable in at least 3 of 4 periods, then the best WORST period (not the best total)."""
+    import itertools
+    tried = []
+    for a, b, c in itertools.product(grid["a"], grid["b"], grid["c"]):
+        up, down = grid["up"].format(a=a, b=b, c=c), grid["down"].format(a=a, b=b, c=c)
+        wf = walk_forward(train, up, down)
+        allm = metrics(simulate(train, up, down), len(train))
+        ok = [f for f in wf if f["trades"] >= min_trades_per_fold]
+        tried.append(dict(params=dict(a=a, b=b, c=c), up=up, down=down, folds=wf, train=allm,
+                          enough=len(ok) == len(wf), positive=sum(f["per_trade"] > 0 for f in wf),
+                          worst=min(f["per_trade"] for f in wf)))
+    eligible = [v for v in tried if v["enough"] and v["positive"] >= FOLDS - 1]
+    pick = max(eligible, key=lambda v: v["worst"]) if eligible else None
+    return pick, tried

@@ -10,6 +10,10 @@
   python3 research/lab.py backtest ... --confirm         later: test it on data newer than its holdout test
   python3 research/lab.py starters [--final]             the 5 starter strategies (+ a no-idea baseline)
   python3 research/lab.py runs                           everything tested so far
+  python3 research/lab.py improve [--final]              Stage 2: pick the best starter on TRAIN, try 27 pre-declared
+                                                         variants with walk-forward checks, then (--final) test the
+                                                         chosen one once on the holdout
+  Add --db history.db to any command to use the long history built by research/history.py.
 
 Rules use feature names (see `features`), numbers, < <= > >= ==, and/or/not, + - * /, abs/min/max.
 --up buys YES (Up) at the YES ask, --down buys NO (Down) at the NO ask; you can give one or both.
@@ -25,7 +29,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import engine          # noqa: E402
 import store           # noqa: E402
-from strategies import STARTERS, BASELINE   # noqa: E402
+from strategies import STARTERS, BASELINE, GRIDS   # noqa: E402
 
 REPORTS = os.path.join(HERE, "reports")
 
@@ -132,6 +136,44 @@ def write_report(results, final, built):
     print(f"\nReport saved: {path}")
 
 
+def cmd_improve(db, final):
+    built = engine.build(db)
+    _, train, test = built
+    print(f"TRAIN: {len(train)} windows ({day(train[0][0]['open_ts'])} to {day(train[-1][0]['open_ts'])}). "
+          f"The holdout ({len(test)} windows) is not used for any choice below.\n")
+    # 1) best starter = most profit per trade on TRAIN, among those with 100+ trades
+    scored = []
+    for st in STARTERS:
+        m = engine.metrics(engine.simulate(train, st["up"], st["down"]), len(train))
+        scored.append((st, m))
+        print(f"   {st['name']:28} {m['trades']:>5} trades  {m.get('per_trade', 0):+6.2f}¢/trade  {m['verdict']}")
+    ok = [(st, m) for st, m in scored if m["trades"] >= engine.FEW_TRADES]
+    if not ok:
+        print("\nNo starter has 100+ training trades; nothing to improve.")
+        return
+    base, bm = max(ok, key=lambda x: x[1]["per_trade"])
+    print(f"\nBest on TRAIN: {base['name']} ({bm['per_trade']:+.2f}¢ per trade). Trying its 27 pre-declared variants...\n")
+    pick, tried = engine.improve(train, GRIDS[base["name"]])
+    tried.sort(key=lambda v: v["worst"], reverse=True)
+    print("   variant (a, b, c)        train trades  ¢/trade   4 periods (¢/trade)              ok?")
+    for v in tried[:12]:
+        p = v["params"]
+        folds = "  ".join(f"{f['per_trade']:+5.1f}" for f in v["folds"])
+        tag = "<- chosen" if v is pick else ("" if v["enough"] and v["positive"] >= engine.FOLDS - 1 else "fails")
+        print(f"   {p['a']:>4} {p['b']:>5} {p['c']:>4}            {v['train']['trades']:>6}  {v['train'].get('per_trade', 0):+6.2f}   {folds}   {tag}")
+    print(f"   ... {len(tried)} variants tried in total (all on TRAIN).")
+    if not pick:
+        print("\nNo variant made money in at least 3 of the 4 training periods. Nothing robust to test.")
+        return
+    name = f"{base['name']} (improved {pick['params']['a']}/{pick['params']['b']}/{pick['params']['c']})"
+    print(f"\nChosen: {name}\n   up:   {pick['up']}\n   down: {pick['down']}")
+    if final:
+        m, note = engine.run(db, name, pick["up"], pick["down"], "holdout", built=built)
+        show(m, note)
+    else:
+        print("\nRun again with --final to test it once on the holdout.")
+
+
 def cmd_runs(db):
     engine.ensure_schema(db)
     for name, mode, ran, js in db.execute("SELECT name, mode, ran_at, metrics FROM research_runs ORDER BY id"):
@@ -143,13 +185,13 @@ def cmd_runs(db):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["selftest", "features", "calibrate", "backtest", "starters", "runs"])
+    ap.add_argument("command", choices=["selftest", "features", "calibrate", "backtest", "starters", "runs", "improve"])
     ap.add_argument("--name")
     ap.add_argument("--up", help="rule for buying UP (YES)")
     ap.add_argument("--down", help="rule for buying DOWN (NO)")
     ap.add_argument("--final", action="store_true", help="run on the holdout (newest 30%%), once per strategy")
     ap.add_argument("--confirm", action="store_true", help="run on data newer than this strategy's holdout test")
-    ap.add_argument("--db", default=store.DB_PATH)
+    ap.add_argument("--db", default=store.DB_PATH, help="database file (default recorder.db; history.db for the long history)")
     a = ap.parse_args()
     if a.command == "features":
         for k, v in engine.FEATURES.items():
@@ -168,6 +210,8 @@ def main():
             cmd_backtest(db, a)
         elif a.command == "starters":
             cmd_starters(db, a.final)
+        elif a.command == "improve":
+            cmd_improve(db, a.final)
         elif a.command == "runs":
             cmd_runs(db)
     except ValueError as e:

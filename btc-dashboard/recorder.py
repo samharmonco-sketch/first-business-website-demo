@@ -260,10 +260,11 @@ def kalshi_minutes(db, batch=24):
 
 
 # ---------- background backfill ----------
-def backfill():
-    db = store.connect()
+def backfill(days=None, path=None):
+    """days/path: used by research/history.py to build a longer history in another file."""
+    db = store.connect(path or store.DB_PATH)
     now = int(time.time())
-    since = (now - BACKFILL_DAYS * 86400) // 60 * 60
+    since = (now - (days or BACKFILL_DAYS) * 86400) // 60 * 60
     try:
         # 1) 1-minute candles, skipping stretches already stored
         def have(ex, a, b):

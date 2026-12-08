@@ -19,6 +19,8 @@ cd ~/btc-dashboard
 | `... --confirm` | Later: tests it on data that arrived after its holdout test |
 | `python3 research/lab.py starters [--final]` | The 5 starter strategies, plus a no-idea baseline |
 | `python3 research/lab.py runs` | Everything tested so far |
+| `python3 research/lab.py improve [--final]` | Stage 2: picks the best starter on train data, tries 27 pre-declared variants, judges them over 4 time periods, then tests the chosen one once |
+| `python3 research/history.py` | Builds `history.db` with all the history Kalshi has (about 2 months, ~25 minutes). Add `--db history.db` to any lab command to use it |
 
 The dashboard's **RESEARCH LAB ↗** button (top left, next to the title) shows the calibration chart and the latest results.
 
@@ -70,4 +72,7 @@ collecting, `--confirm` tests surviving strategies on newer data they've never s
 - **BTC price**: the median of Coinbase, Bitstamp and Kraken 1-minute closes, filled from the recorder's 5-second samples where needed.
 - **Results**: Kalshi's official result for each window.
 
-`FINDINGS-2026-12-08.md` has the first results: none of the five starter strategies work.
+Findings so far:
+- `FINDINGS-2026-12-08.md`: 14 days. None of the five starter strategies work.
+- `FINDINGS-stage2-2026-12-08.md`: 68 days (Oct 1 – Dec 8). Still none, including an improved momentum strategy.
+  The closest made +0.7¢ per trade on 684 unseen trades, well within luck.

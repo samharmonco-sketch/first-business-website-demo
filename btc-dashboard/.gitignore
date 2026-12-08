@@ -6,3 +6,6 @@ __pycache__/
 recorder.lock
 recorder-crash.log
 research/reports/
+history.db
+history.db-wal
+history.db-shm

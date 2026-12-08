@@ -33,3 +33,31 @@ STARTERS = [
 BASELINE = dict(name="0 Baseline: always buy Up at minute 1",
                 idea="No idea at all. Shows the cost of fees and the spread.",
                 up="minute == 1", down=None)
+
+
+# ---------------------------------------------------------------- improving a strategy (Stage 2)
+# For each starter, a SMALL grid of variants declared up front (3 x 3 x 3 = 27). `lab.py improve` picks a
+# variant using only training data, split into 4 time periods (walk-forward), and favours the variant
+# whose WORST period is best. Then it gets one holdout test. Few knobs + robust choice = less overfitting.
+GRIDS = {
+    "1 Momentum": dict(
+        up="mins_left <= {a} and mom5_z >= {b} and yes_ask <= {c}",
+        down="mins_left <= {a} and mom5_z <= -{b} and no_ask <= {c}",
+        a=[12, 10, 7], b=[0.5, 1, 1.5], c=[60, 70, 80]),
+    "2 Distance vs volatility": dict(
+        up="mins_left >= {a} and fair_up - yes_ask >= {b} and yes_ask <= {c}",
+        down="mins_left >= {a} and fair_down - no_ask >= {b} and no_ask <= {c}",
+        a=[2, 5, 8], b=[5, 10, 15], c=[50, 70, 90]),
+    "3 Late-window mispricing": dict(
+        up="mins_left <= {a} and z >= {b} and yes_ask <= {c}",
+        down="mins_left <= {a} and z <= -{b} and no_ask <= {c}",
+        a=[2, 3, 5], b=[0.75, 1, 1.5], c=[85, 90, 95]),
+    "4 Fade extreme prices": dict(
+        up="mins_left >= {a} and yes_ask <= {c} and mom5_z >= -{b}",
+        down="mins_left >= {a} and no_ask <= {c} and mom5_z <= {b}",
+        a=[3, 5, 8], b=[0.5, 1, 99], c=[10, 15, 20]),
+    "5 Mean reversion": dict(
+        up="mins_left <= {a} and mom5_z <= -{b} and yes_ask <= {c}",
+        down="mins_left <= {a} and mom5_z >= {b} and no_ask <= {c}",
+        a=[12, 10, 7], b=[1.5, 2, 2.5], c=[40, 60, 80]),
+}
