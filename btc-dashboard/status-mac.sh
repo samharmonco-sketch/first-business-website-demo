@@ -31,6 +31,18 @@ if not last:
 else:
     age = time.time() - last
     print(f"Last sample saved {age:.0f} seconds ago ({n:,} samples in total)." + ("" if age < 30 else "  <- not recording right now"))
+try:
+    r = db.execute("SELECT COUNT(DISTINCT series), MAX(ts) FROM msamples").fetchone()
+    if r[1]:
+        print(f"Other markets: {r[0]} recording, last sample {time.time() - r[1]:.0f} seconds ago.")
+except Exception:
+    pass
+try:
+    f = db.execute("SELECT fitted_at, days FROM model_fits ORDER BY fitted_at DESC LIMIT 1").fetchone()
+    print(f"Learning model: last trained {(time.time() - f[0]) / 3600:.1f} hours ago on {f[1]:.1f} days of windows."
+          if f else "Learning model: NOT TRAINED YET. Details:  python3 research/model.py status")
+except Exception:
+    print("Learning model: NOT TRAINED YET. Details:  python3 research/model.py status")
 PY
 fi
 echo "Latest log lines:"

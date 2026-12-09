@@ -34,8 +34,16 @@ import store
 
 try:                                        # live paper trading (research/paper.py); the recorder runs without it
     from research import paper
-except Exception as _e:                     # noqa: F841
+    PAPER_ERROR = None
+except Exception as _e:                     # logged at start, so a broken import is never silent
     paper = None
+    PAPER_ERROR = f"{type(_e).__name__}: {_e}"
+try:                                        # other Kalshi crypto 15-minute markets (markets.py)
+    import markets
+    MARKETS_ERROR = None
+except Exception as _e:
+    markets = None
+    MARKETS_ERROR = f"{type(_e).__name__}: {_e}"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_PATH = os.path.join(HERE, "recorder.log")
@@ -70,6 +78,8 @@ def get_json(url, timeout=6, tries=3):
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code == 429:
+                if attempt == tries:
+                    raise                       # out of retries: an error, never a silent None
                 wait = float(e.headers.get("x-ratelimit-reset") or e.headers.get("Retry-After") or 3)
                 time.sleep(min(wait, 30))
             elif 400 <= e.code < 500 or attempt == tries:
@@ -397,6 +407,16 @@ def main():
         return
     db = store.connect()
     log.info("database: %s", store.DB_PATH)
+    if not paper:
+        log.warning("paper trading OFF: research/paper.py didn't load (%s)", PAPER_ERROR)
+    elif not paper.model:
+        log.warning("learning model OFF: research/model.py didn't load (%s); momentum still paper-trades", paper.MODEL_ERROR)
+    else:
+        log.info("learning model: loaded; first training check about 2 minutes after start, then every 10 minutes")
+    if markets:
+        markets.start(stop, log)
+    else:
+        log.warning("other markets OFF: markets.py didn't load (%s)", MARKETS_ERROR)
     def backfill_loop():
         while not stop.is_set():
             backfill()
@@ -414,8 +434,8 @@ def main():
         while not stop.is_set():
             try:
                 paper.retrain_if_due(log)
-            except Exception as e:
-                log.warning("learning model retrain failed: %s", e)
+            except Exception:
+                log.exception("learning model retrain FAILED (will try again in 10 minutes)")
             stop.wait(600)
     if paper:
         threading.Thread(target=retrain_loop, daemon=True).start()
@@ -428,8 +448,8 @@ def main():
             if paper:
                 try:
                     for t in paper.step(db, row):
-                        log.info("PAPER TRADE (no order) [%s]: %s minute %d, buy %s at %.1f¢ (decision ask %.1f¢)",
-                                 t["name"], t["ticker"], t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
+                        log.info("PAPER TRADE (no order) [%s]: %s at minute %d of 15 (%d min left), buy %s at %.1f¢ (decision ask %.1f¢)",
+                                 t["name"], t["ticker"], t["minute"], 15 - t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
                 except Exception as e:
                     log.warning("paper trading step failed: %s", e)
             if int(row["ts"]) % 60 < INTERVAL:

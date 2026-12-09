@@ -193,6 +193,7 @@
   .pcard{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
   .pcard .ph{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#fff}
   .pcard code{white-space:normal}
+  .calpick{background:#0a0d10;color:#fff;border:1px solid var(--line2);border-radius:4px;font:inherit;padding:2px 6px;margin:0 4px}
   .labcard code{background:#0a0d10;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
   #unit{position:absolute;visibility:hidden;width:calc(1000 * var(--u));height:0}
   @media (max-width:900px){
@@ -987,38 +988,50 @@ function renderPaper(p) {
     + row('Slippage (fill − backtest price)', x => x.avg_slippage == null ? '—' : `${sgn(x.avg_slippage, 1)}¢`)
     + '</table>';
   const card = x => {
-    const tr = (x.trades || []).slice(-6).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td><td>${t.side.toUpperCase()}</td><td>${t.minute}</td>`
+    const tr = (x.trades || []).slice(-6).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td><td>${t.side.toUpperCase()}</td><td title="Decided at the end of minute ${t.minute} of 15">${15 - t.minute} min</td>`
       + `<td>${t.fill_ask.toFixed(1)}¢</td><td>${t.fee}¢</td><td>${t.won == null ? 'waiting' : t.won ? '✓' : '✗'}</td>`
       + `<td style="color:${col(t.pnl)}">${t.pnl == null ? '—' : sgn(t.pnl, 0) + '¢'}</td></tr>`).join('');
-    const fit = x.fit === undefined ? '' : !x.fit ? '<br><b style="color:var(--amber)">Not trained yet</b> (the recorder trains it a few minutes after it starts).'
+    const fit = x.fit === undefined ? '' : !x.fit ? '<br><b style="color:var(--amber)">Not trained yet</b> (the recorder trains it about 2 minutes after it starts). Check why in Terminal: <code>python3 research/model.py status</code>'
       : `<br>Last retrained ${new Date(x.fit.fitted_at * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})} on ${x.fit.days.toFixed(1)} days of finished windows${x.fit.usable ? '' : ' · <b style="color:var(--amber)">not trading (fit too old or under 7 days of data)</b>'}.`;
     return `<div class="pcard"><div class="ph"><b>${esc(x.name)}</b> <span class="verd ${vcls(x.verdict.label)}">${x.verdict.label.toUpperCase()}</span></div>`
       + `<div class="lsub">${esc(x.verdict.text)}</div>`
       + `<div class="lsub"><code>${esc(x.rule_text)}</code><br>${esc(x.note || '')}${fit}</div>`
       + x.svg + `<div class="lsub">Expected = ${esc(x.exp_source || '—')}.</div>`
-      + (tr ? `<table><tr><th>Window</th><th>Side</th><th>Min</th><th>Fill</th><th>Fee</th><th>Won</th><th>P&L</th></tr>${tr}</table>` : '')
+      + (tr ? `<table><tr><th>Window</th><th>Side</th><th>Time left</th><th>Fill</th><th>Fee</th><th>Won</th><th>P&L</th></tr>${tr}</table>` : '')
       + '</div>';
   };
   $('paper').innerHTML = table
     + `<div class="lsub" style="margin-top:6px">Verdict rule (locked in <code>${esc(p.rules_file)}</code>): decided on the first ${p.verdict_n} settled trades. `
     + `<b>Looking real</b> = profit after fees and p under ${p.verdict_p} (unlikely to be luck). <b>Not working</b> = anything else. Until then: <b>too early</b>.</div>`
+    + (p.model_error ? `<div class="pmsg alert" style="margin-top:6px">The learning model didn't load: ${esc(p.model_error)}. Run <code>python3 research/model.py status</code> in Terminal.</div>` : '')
     + `<div class="pgrid">${S.map(card).join('')}</div>`;
 }
 setInterval(loadPaper, 60000); setTimeout(loadPaper, 3000);
 
 // ---------- Research lab overlay (read-only) ----------
+// Calibration for one market (BTC or any market the recorder also saves), chosen with the picker
+async function loadCal(market) {
+  state.calMarket = market;
+  const day = t => t ? new Date(t * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
+  $('labCalNote').innerHTML = 'Loading calibration…';
+  try {
+    const c = await getJSON('/api/research/calibration?market=' + encodeURIComponent(market), 60000);
+    const pick = (c.markets || []).map(m => `<option value="${esc(m.series)}"${m.series === c.market ? ' selected' : ''}>${esc(m.label)} 15-min · ${num0(m.windows)} windows</option>`).join('');
+    const label = ((c.markets || []).find(m => m.series === c.market) || {}).label || c.market;
+    $('labCalNote').innerHTML = `<b style="color:#fff">Calibration</b> <select id="calPick" class="calpick">${pick}</select> `
+      + `does a YES price of 30¢ really mean Up wins 30% of the time? `
+      + (c.train_windows ? `${esc(label)}: training data only (${num0(c.train_windows)} windows, ${day(c.train_from)} – ${day(c.train_to)}); the newest ${num0(c.holdout_windows)} are the holdout and aren't shown. `
+        + `${c.flagged} of ${c.cells} cells are flagged; about ${c.by_chance} would be by luck alone, so a flag is an idea to backtest, not a finding.`
+        : `No settled ${esc(label)} windows with price history yet. The recorder fills them in during its first half hour.`);
+    $('labSvg').innerHTML = c.train_windows ? c.svg : '';
+    $('calPick').onchange = e => loadCal(e.target.value);
+  } catch { $('labCalNote').textContent = 'Calibration needs the recorder database with Kalshi 1-minute history (the recorder downloads it in the background).'; $('labSvg').innerHTML = ''; }
+}
 async function openLab(e) {
   e && e.preventDefault(); $('lab').classList.add('open');
   if (location.protocol === 'file:') { $('labCalNote').textContent = 'Run server.py to see the research lab.'; renderPaper(null); return; }
   renderPaper(await loadPaper());
-  const day = t => t ? new Date(t * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
-  try {
-    const c = await getJSON('/api/research/calibration', 30000);
-    $('labCalNote').innerHTML = `<b style="color:#fff">Calibration</b>: does a YES price of 30¢ really mean Up wins 30% of the time? `
-      + `Training data only (${num0(c.train_windows)} windows, ${day(c.train_from)} – ${day(c.train_to)}); the newest ${num0(c.holdout_windows)} are the holdout and aren't shown. `
-      + `${c.flagged} of ${c.cells} cells are flagged; about ${c.by_chance} would be by luck alone, so a flag is an idea to backtest, not a finding.`;
-    $('labSvg').innerHTML = c.svg;
-  } catch { $('labCalNote').textContent = 'Calibration needs the recorder database with Kalshi 1-minute history (the recorder downloads it in the background).'; $('labSvg').innerHTML = ''; }
+  await loadCal(state.calMarket || 'KXBTC15M');
   try {
     const r = await getJSON('/api/research/runs', 15000);
     const cls = v => /PASS|PROMISING/.test(v) ? 'pass' : /LUCK/.test(v) ? 'luck' : /LOSES/.test(v) ? 'lose' : 'few';

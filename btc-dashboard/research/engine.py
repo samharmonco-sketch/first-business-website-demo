@@ -369,11 +369,57 @@ def chance_flags(cal):
     return n, sum(1 for b in cal for c in b["cells"] if c.get("flag", "").startswith("Up wins")), round(n * 0.05, 1)
 
 
-def calibration_payload(db):
-    data, train, test = build(db)
+def market_rows(db, series):
+    """Calibration rows for another 15-minute market (markets.py): Kalshi's YES bid/ask at the end of each
+    minute, from its 1-minute history plus the 5-second samples. Only the price is needed for calibration."""
+    book = {}
+    for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM mkalshi1m WHERE series = ?", (series,)):
+        book[(o, ts)] = (b, a)
+    for ts, b, a, left in db.execute("SELECT ts, yes_bid, yes_ask, secs_left FROM msamples WHERE series = ? AND "
+                                     "yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL", (series,)):
+        end = (ts // 60 + 1) * 60
+        book.setdefault((int(round((ts + left) / 60)) * 60 - 900, end), (b, a))
+    rows = []
+    for o, c, r in db.execute("SELECT open_ts, close_ts, result FROM mwindows WHERE series = ? AND result IN ('yes','no') "
+                              "ORDER BY open_ts", (series,)):
+        pts = []
+        for m in range(1, 15):
+            q = book.get((o, o + 60 * m))
+            if q and q[0] is not None and q[1] is not None:
+                pts.append(dict(minute=m, mins_left=15 - m, yes_bid=q[0], yes_ask=q[1], yes_mid=(q[0] + q[1]) / 2))
+        if pts:
+            rows.append((dict(open_ts=o, close_ts=c, up=(r == "yes")), pts))
+    return rows
+
+
+def markets_list(db):
+    """Markets available for calibration: BTC plus the others markets.py records, with window counts."""
+    out = [dict(series="KXBTC15M", label="BTC", windows=db.execute(
+        "SELECT COUNT(*) FROM windows WHERE result IN ('yes','no')").fetchone()[0])]
+    try:
+        import markets
+        labels = markets.LABELS
+    except Exception:
+        labels = {}
+    try:
+        for srs, n in db.execute("SELECT series, COUNT(*) FROM mwindows WHERE result IN ('yes','no') GROUP BY series ORDER BY series"):
+            out.append(dict(series=srs, label=labels.get(srs, srs), windows=n))
+    except Exception:
+        pass   # older database without the multi-market tables
+    return out
+
+
+def calibration_payload(db, market=None):
+    if market and market != "KXBTC15M":
+        rows = market_rows(db, market)
+        cut = int(len(rows) * TRAIN_SHARE)
+        train, test = rows[:cut], rows[cut:]
+    else:
+        data, train, test = build(db)
     cal = calibration(train)
     cells, flagged, by_chance = chance_flags(cal)
-    return dict(buckets=cal, svg=calibration_svg(cal), cells=cells, flagged=flagged, by_chance=by_chance, train_windows=len(train), holdout_windows=len(test),
+    return dict(market=market or "KXBTC15M", markets=markets_list(db),
+                buckets=cal, svg=calibration_svg(cal), cells=cells, flagged=flagged, by_chance=by_chance, train_windows=len(train), holdout_windows=len(test),
                 train_from=train[0][0]["open_ts"] if train else None, train_to=train[-1][0]["open_ts"] if train else None)
 
 

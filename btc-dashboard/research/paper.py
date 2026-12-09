@@ -31,8 +31,10 @@ import store           # noqa: E402
 from strategies import PAPER   # noqa: E402
 try:
     import model       # the learning model (plain Python)
-except Exception:      # pragma: no cover
+    MODEL_ERROR = None
+except Exception as _e:   # pragma: no cover - shown in the recorder log and on the Research Lab page
     model = None
+    MODEL_ERROR = f"{type(_e).__name__}: {_e}"
 
 MIN_FOR_ALERT = 30     # below this many settled paper trades, live results can't be judged
 ALERT_Z = -2.0         # "clearly below": live average more than 2 standard errors under the backtest
@@ -155,17 +157,25 @@ def step(db, row):
 
 # ---------------------------------------------------------------- daily retraining
 def retrain_if_due(log=None, now=None):
-    """Called by the recorder's background thread every few minutes. Retrains the learning model once a day,
-    on finished windows only (model.retrain). Uses its own database connection."""
+    """Called by the recorder's background thread every 10 minutes. Retrains the learning model once a day,
+    on finished windows only (model.retrain). Uses its own database connection.
+    A fit on too little data (under MIN_TRAIN_DAYS, e.g. right after a fresh install) is retried every hour."""
     if not model:
+        if log:
+            log.warning("learning model: can't train, research/model.py didn't load (%s)", MODEL_ERROR)
         return None
     now = int(now or time.time())
     db = store.connect()
     try:
         ensure(db)
         fit = model.latest_fit(db)
-        if fit and now - fit[0] < model.RETRAIN_EVERY:
-            return None
+        if fit:
+            age = now - fit[0]
+            if age < model.RETRAIN_EVERY and (fit[1] >= model.MIN_TRAIN_DAYS or age < 3600):
+                return None
+        if log:
+            log.info("learning model: training now (%s)", "first time" if not fit else
+                     f"last fit {(now - fit[0]) / 3600:.1f} hours ago on {fit[1]:.1f} days")
         return model.retrain(db, log, now)
     finally:
         db.close()
@@ -265,7 +275,7 @@ def payload(db, now=None):
                                n_total=0, n_settled=0, n_open=0, trades=[], exp_per_trade=s["exp"]["per_trade"],
                                exp_source=s["exp"]["source"], svg=chart([], None, None)))
     status = "alert" if any(x.get("status") == "alert" for x in strats) else "ok"
-    return dict(strategies=strats, status=status, verdict_n=VERDICT_N, verdict_p=VERDICT_P,
+    return dict(strategies=strats, status=status, verdict_n=VERDICT_N, verdict_p=VERDICT_P, model_error=MODEL_ERROR,
                 rules_file="research/LOCKED-RULES-2026-12-09.md", orders=False)
 
 

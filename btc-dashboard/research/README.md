@@ -20,6 +20,8 @@ cd ~/btc-dashboard
 | `python3 research/lab.py starters [--final]` | The 5 starter strategies, plus a no-idea baseline |
 | `python3 research/lab.py runs` | Everything tested so far |
 | `python3 research/lab.py improve [--final]` | Stage 2: picks the best starter on train data, tries 27 pre-declared variants, judges them over 4 time periods, then tests the chosen one once |
+| `python3 research/report.py` | **Weekly report** in plain English: recorder uptime and gaps, paper P&L vs expected, your calls vs break-even, standout calibration cells in every market. `--days 14` for another period, `--save` to keep a copy in `research/reports/` |
+| `python3 research/model.py status` | Is the learning model trained and trading? If not, says why (from the recorder log). `train` trains it right now |
 | `python3 research/history.py` | Builds `history.db` with all the history Kalshi has (about 2 months, ~25 minutes). Add `--db history.db` to any lab command to use it |
 
 The dashboard's **RESEARCH LAB ↗** button (top left, next to the title) shows the calibration chart and the latest results.

@@ -85,7 +85,7 @@ The panel shows that range for your number of calls, so a lucky streak doesn't f
 ## Research lab
 
 `research/` tests whether any rule could beat these markets after fees. It uses training data, a one-time holdout test
-and a no-look-ahead check. Start with `research/README.md`. On the dashboard, click **RESEARCH LAB ↗** (next to the title).
+and a no-look-ahead check. Start with `research/README.md`. Weekly summary: `python3 research/report.py`. On the dashboard, click **RESEARCH LAB ↗** (next to the title).
 
 ## What gets recorded
 
@@ -94,13 +94,20 @@ and a no-look-ahead check. Start with `research/README.md`. On the dashboard, cl
 - **Your calls** (`calls` table): see My calls above.
 - **Every window** (`windows` table): Kalshi target, official settlement value and result, YES ask one minute after
   open, and the stand-in 60-second averages at open and close.
+- **Other Kalshi crypto 15-minute markets** (`markets.py`): ETH, SOL, XRP, DOGE, BNB, ZEC, HYPE and NEAR. Each is
+  one "price up in the next 15 minutes?" market per window, the same format as BTC. The recorder saves them in
+  their own tables (`mwindows`, `msamples`, `mkalshi1m`, `mcandles1m`, with a `series` column), with the same
+  schedule: every 5 seconds the YES bid/ask plus the coin's Kraken price, results every minute, and 14 days of
+  history in the background. They run in separate threads, so a problem there can't affect BTC recording.
+  Kalshi's hourly crypto markets aren't included: each hour is a ladder of about 100 above/below strikes, not one
+  up/down market. The Research Lab's calibration view has a market picker.
 - **On start and every 6 hours**: 14 days of 1-minute exchange prices, settled Kalshi windows, and Kalshi's
   minute-by-minute YES bid/ask for every window (`kalshi1m`, used by the research lab), filling any gaps.
 
 The stand-in copies how Kalshi settles: the average price over the 60 seconds before the window opens or closes.
 It uses the 5-second samples when they exist, otherwise 1-minute prices.
 
-Storage grows by about 2 MB per day. Errors are logged to `recorder.log` (rotated at 1 MB, 3 old files kept);
+Storage grows by about 2 MB per day for BTC, plus roughly 10 MB per day for the other 8 markets. Errors are logged to `recorder.log` (rotated at 1 MB, 3 old files kept);
 crashes before logging starts go to `recorder-crash.log`.
 
 ## Troubleshooting
@@ -111,4 +118,7 @@ crashes before logging starts go to `recorder-crash.log`.
   `install-mac.sh` again and check it prints OK.
 - **"Python can't make secure (HTTPS) connections"**: open Applications → Python 3.x → double-click
   `Install Certificates.command`.
+- **Research Lab says the learning model is "Not trained yet"**: run `python3 research/model.py status` in
+  `~/btc-dashboard`. It shows whether it trained, and if not, why (from the recorder log).
+  `python3 research/model.py train` trains it immediately.
 - **Badge says NO RECORDER**: `recorder.db` doesn't exist yet. Start the recorder (above).

@@ -68,6 +68,27 @@ CREATE TABLE IF NOT EXISTS calls (            -- "My calls": one Up/Down call pe
   result       TEXT,                          -- Kalshi's official 'yes'/'no' once settled
   settle_value REAL
 );
+-- Other Kalshi crypto 15-minute markets (ETH, SOL, ...), recorded by markets.py in the same format as BTC.
+-- BTC stays in the tables above; these add a `series` column (e.g. 'KXETH15M').
+CREATE TABLE IF NOT EXISTS mwindows (
+  series TEXT, open_ts INTEGER, close_ts INTEGER, ticker TEXT,
+  target REAL, settle_value REAL, result TEXT, volume REAL, yes_open REAL, updated INTEGER,
+  PRIMARY KEY (series, open_ts)
+);
+CREATE TABLE IF NOT EXISTS msamples (         -- every 5 seconds, per market
+  series TEXT, ts INTEGER, ticker TEXT, yes_bid REAL, yes_ask REAL, volume REAL, target REAL, secs_left REAL,
+  spot REAL,                                  -- the coin's price on Kraken at that moment ($)
+  PRIMARY KEY (series, ts)
+);
+CREATE TABLE IF NOT EXISTS mkalshi1m (        -- Kalshi's 1-minute history per window, like kalshi1m
+  series TEXT, open_ts INTEGER, ts INTEGER, yes_bid REAL, yes_ask REAL, price REAL, volume REAL, open_interest REAL,
+  PRIMARY KEY (series, open_ts, ts)
+);
+CREATE TABLE IF NOT EXISTS mkalshi1m_fetched (series TEXT, open_ts INTEGER, n INTEGER, fetched INTEGER, PRIMARY KEY (series, open_ts));
+CREATE TABLE IF NOT EXISTS mcandles1m (       -- 1-minute candles of each coin, like candles1m
+  coin TEXT, exchange TEXT, ts INTEGER, o REAL, h REAL, l REAL, c REAL,
+  PRIMARY KEY (coin, exchange, ts)
+);
 """
 
 # Kalshi trading fee per contract, in dollars: 0.07 x price x (1 - price), rounded UP to the next cent.

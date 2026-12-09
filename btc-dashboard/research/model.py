@@ -155,8 +155,13 @@ def retrain(db, log=None, now=None, paths=None):
     """Fit on every window that CLOSED before now (finished and settled), store the fit, return it."""
     now = int(now or time.time())
     db.executescript(SCHEMA)
+    t0 = time.time()
     rows = [(w, pts) for w, pts in training_rows(paths or train_paths()) if w["close_ts"] <= now]
     if not rows:
+        if log:
+            log.warning("learning model: nothing to train on yet - no finished windows with Kalshi 1-minute history and BTC "
+                        "prices in %s. The recorder's backfill fills these in; it will try again in 10 minutes.",
+                        " + ".join(os.path.basename(p) for p in (paths or train_paths()) if os.path.exists(p)))
         return None
     days = (rows[-1][0]["close_ts"] - rows[0][0]["open_ts"]) / 86400
     X, y, _ = _matrix(rows)
@@ -166,8 +171,9 @@ def retrain(db, log=None, now=None, paths=None):
                (now, params["train_until"], len(rows), len(y), days, json.dumps(params)))
     db.commit()
     if log:
-        log.info("learning model retrained: %d finished windows (%.1f days), %d decision points, data up to %s",
-                 len(rows), days, len(y), time.strftime("%b %d %H:%M", time.localtime(params["train_until"])))
+        log.info("learning model retrained: %d finished windows (%.1f days), %d decision points, data up to %s (%.0f s)%s",
+                 len(rows), days, len(y), time.strftime("%b %d %H:%M", time.localtime(params["train_until"])), time.time() - t0,
+                 "" if days >= MIN_TRAIN_DAYS else f" - under {MIN_TRAIN_DAYS} days, so it won't trade yet; retrying hourly")
     return params
 
 
@@ -216,3 +222,57 @@ def walk_forward(rows, start_after_days=14, step=RETRAIN_EVERY):
         t += step
     days = (end - (first + start_after_days * 86400)) / 86400
     return trades, max(days, 1e-9)
+
+
+# ---------------------------------------------------------------- command line: check it on your Mac
+def _status(train_now=False):
+    """python3 research/model.py status   - is the learning model trained and trading? why not?
+       python3 research/model.py train    - train it right now (safe while the recorder runs)"""
+    import logging
+    db = store.connect(store.DB_PATH)
+    db.executescript(SCHEMA)
+    now = int(time.time())
+    when = lambda t: time.strftime("%b %d %I:%M %p", time.localtime(t))
+    if train_now:
+        lg = logging.getLogger("model-cli")
+        lg.addHandler(logging.StreamHandler(sys.stdout)); lg.setLevel(logging.INFO)
+        print("Training now on finished windows only (this takes a few seconds to a minute)...")
+        retrain(db, lg, now)
+    fit = latest_fit(db)
+    print(f"\nLearning model ({KEY}), database {store.DB_PATH}")
+    if not fit:
+        print("  Trained:  NO - never trained on this Mac.")
+    else:
+        fitted_at, days, params = fit
+        n = db.execute("SELECT n_windows FROM model_fits WHERE fitted_at = ?", (fitted_at,)).fetchone()[0]
+        print(f"  Trained:  YES - {when(fitted_at)} ({(now - fitted_at) / 3600:.1f} hours ago), on {n:,} finished windows "
+              f"({days:.1f} days), data up to {when(params['train_until'])}")
+        ok = usable_fit(db, now)
+        why = "" if ok else (f" - trained on under {MIN_TRAIN_DAYS} days" if days < MIN_TRAIN_DAYS else " - fit is over 2 days old")
+        print(f"  Trading:  {'YES' if ok else 'NO' + why}")
+        print(f"  Next retrain: {'due now' if now - fitted_at >= RETRAIN_EVERY else when(fitted_at + RETRAIN_EVERY)} (the recorder checks every 10 minutes)")
+    trades = db.execute("SELECT COUNT(*), MAX(fill_ts) FROM paper_trades WHERE strategy = ?", (KEY,)).fetchone() \
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'paper_trades'").fetchone() else (0, None)
+    print(f"  Paper trades so far: {trades[0]}" + (f", last {when(trades[1])}" if trades[1] else ""))
+    log_path = os.path.join(os.path.dirname(store.DB_PATH), "recorder.log")
+    if os.path.exists(log_path):
+        lines = open(log_path, errors="replace").read().splitlines()
+        start = max((i for i, l in enumerate(lines) if "recorder starting" in l), default=0)
+        mine = [l for l in lines[start:] if "learning model" in l or "paper trading OFF" in l or "Traceback" in l]
+        print("\nRecorder log since its last start" + (f" ({lines[start][:19]}):" if lines else ":"))
+        if not any("learning model: loaded" in l or "learning model OFF" in l for l in lines[start:]):
+            print("  !! No learning-model start line: the running recorder is OLDER code. Run:  bash install-mac.sh")
+        for l in mine[-8:]:
+            print("  " + l)
+        if not mine:
+            print("  (no learning-model lines yet - it first trains about 2 minutes after the recorder starts)")
+    else:
+        print("\nNo recorder.log next to the database.")
+    print("\nTo train right now:  python3 research/model.py train")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd not in ("status", "train"):
+        sys.exit("usage: python3 research/model.py [status|train]")
+    _status(train_now=(cmd == "train"))
