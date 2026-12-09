@@ -24,24 +24,41 @@ cd ~/btc-dashboard
 
 The dashboard's **RESEARCH LAB ↗** button (top left, next to the title) shows the calibration chart and the latest results.
 
-## Paper trading, live (Stage 3)
+## Paper trading, live: two strategies side by side
 
-The recorder paper-trades one strategy in real time: at the end of every minute it builds the same
-inputs the backtest uses, checks the rule, and logs the first trade per window. **No orders are placed.**
+The recorder paper-trades **two strategies** in real time. At the end of every minute it builds the same
+inputs the backtest uses, checks each strategy, and logs each one's first trade per window.
+**No orders are placed, ever.** The project has no Kalshi login and no order code.
 
+The rules, yardsticks and verdict are **locked** in [`LOCKED-RULES-2026-12-09.md`](LOCKED-RULES-2026-12-09.md).
+Any change ends the test. A changed version must start over under a new name.
+
+1. **Momentum**: the fixed rule `PAPER` in `strategies.py`, the closest candidate from Stage 2.
+2. **Learning model** (`model.py`): a logistic regression trained on 12 of the backtest inputs.
+   - **Retraining.** The recorder retrains it once a day in the background, on finished, settled windows
+     only (from `recorder.db`, plus `history.db` if you built it). A fit takes a few seconds and needs no
+     extra installs.
+   - **Trading.** It trades when its chance of Up/Down beats the ask plus the fee by at least 1¢.
+   - **Not trading.** It stops trading if its last fit is more than 2 days old or was trained on less
+     than 7 days of data.
+
+How it works:
 - **Prices.** Each trade records the backtest's price (the ask at the end of the minute) and the live fill
-  (the ask a few seconds later, when you could really have clicked). Profit uses the live fill, so any
-  slippage shows up instead of being hidden.
-- **Expected.** The yardstick is the strategy's backtest on the holdout (from `history.db` if you built it,
-  otherwise `recorder.db`). It is frozen when paper trading starts.
-- **Alert.** With 30+ settled paper trades, if the live average per trade falls more than 2 standard errors
-  below the backtest, the dashboard's research button turns red ("⚠ PAPER BELOW BACKTEST"), the recorder
-  logs a warning, and your Mac shows a notification (at most once a day).
-- **Strategy.** It is set by `PAPER` in `research/strategies.py`. The default is momentum, the closest
-  candidate from Stage 2. It is **not** a proven winner: no strategy passed. After changing it, run
-  `bash install-mac.sh` to restart the recorder.
-- **Checked.** I replayed 1,335 historical windows through the live code: it made the same 476 trades as
-  the backtest, at the same minutes, sides and prices.
+  (the ask a few seconds later). Profit uses the live fill, so any slippage shows up.
+- **Expected.** Each strategy's result on data it was never tuned on, locked as fixed numbers.
+  Momentum: +0.68¢ per trade (684 holdout trades). Learning model: +0.98¢ per trade (1,061 walk-forward
+  trades, retrained daily).
+- **Verdict.** "too early" until 500 settled trades. Then it is judged once, on the first 500 trades:
+  "looking real" if profit after fees is above $0 and p < 0.025, otherwise "not working".
+- **Alert.** With 30+ settled trades, if a strategy's live average falls more than 2 standard errors
+  below its expectation:
+  - the research button turns red ("⚠ PAPER BELOW BACKTEST");
+  - the recorder logs a warning;
+  - your Mac shows a notification, at most once a day per strategy.
+- **Checked.**
+  - Momentum: the live code made the same 476 trades as the backtest on 1,335 replayed windows.
+  - Learning model: 2,702 of 2,702 live-path decisions matched the backtest.
+  - The plain-Python model reproduces the numpy version's backtest exactly.
 
 ## Writing a rule
 

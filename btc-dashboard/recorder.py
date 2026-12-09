@@ -409,6 +409,16 @@ def main():
                     log.warning("paper trading: couldn't compute the backtest expectation (%s)", e)
             stop.wait(BACKFILL_EVERY)
     threading.Thread(target=backfill_loop, daemon=True).start()
+    def retrain_loop():                  # learning model: retrain once a day on finished windows only
+        stop.wait(120)                   # let the first backfill start
+        while not stop.is_set():
+            try:
+                paper.retrain_if_due(log)
+            except Exception as e:
+                log.warning("learning model retrain failed: %s", e)
+            stop.wait(600)
+    if paper:
+        threading.Thread(target=retrain_loop, daemon=True).start()
     pool = ThreadPoolExecutor(max_workers=6)
     last_settle = last_candles = 0
     next_tick = time.time()
@@ -417,10 +427,9 @@ def main():
             row = sample(db, pool)
             if paper:
                 try:
-                    t = paper.step(db, row)
-                    if t:
-                        log.info("PAPER TRADE (no order): %s minute %d, buy %s at %.1f¢ (decision ask %.1f¢)",
-                                 t["ticker"], t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
+                    for t in paper.step(db, row):
+                        log.info("PAPER TRADE (no order) [%s]: %s minute %d, buy %s at %.1f¢ (decision ask %.1f¢)",
+                                 t["name"], t["ticker"], t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
                 except Exception as e:
                     log.warning("paper trading step failed: %s", e)
             if int(row["ts"]) % 60 < INTERVAL:

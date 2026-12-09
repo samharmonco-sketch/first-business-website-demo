@@ -184,6 +184,15 @@
   .pmsg{padding:7px 10px;border-radius:6px;border:1px solid var(--line);color:var(--mid);line-height:1.45}
   .pmsg.alert{border-color:var(--red);background:rgba(255,77,94,.12);color:#ffc4c9;font-weight:700} .pmsg.ok{border-color:#2a6b5e;color:#9ff0dc}
   .pmsg.early{border-color:rgba(255,182,39,.5);color:#ffd27a}
+  .ptab td,.ptab th{text-align:left!important;white-space:normal!important}
+  .ptab .pmsg{display:block;margin:0}
+  .ptab td:first-child{color:var(--dim);width:210px} .ptab .dim,.pcard .dim{color:var(--dim)}
+  .verd{font-weight:800;font-size:11px;padding:2px 8px;border-radius:3px;white-space:nowrap}
+  .verd.early{background:#26303a;color:var(--mid)} .verd.real{background:#1d6b3f;color:#dfffe9} .verd.bad{background:#7a1f2a;color:#ffe3e6}
+  .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+  .pcard{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
+  .pcard .ph{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#fff}
+  .pcard code{white-space:normal}
   .labcard code{background:#0a0d10;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
   #unit{position:absolute;visibility:hidden;width:calc(1000 * var(--u));height:0}
   @media (max-width:900px){
@@ -302,7 +311,7 @@
 
 <div class="lab" id="lab"><div class="labcard">
   <h3><span>RESEARCH LAB <span class="teal">// HOW OFTEN DOES THE PRICE TELL THE TRUTH?</span></span><button id="labClose">Close</button></h3>
-  <div class="lsub"><b style="color:#fff">Paper trading, live</b>: every trade the strategy below would make, logged in real time by the recorder at the live ask. <b>No orders are placed.</b></div>
+  <div class="lsub"><b style="color:#fff">Paper trading, live · two strategies side by side</b>: every trade each would make, logged in real time by the recorder at the live ask. <b>No orders are placed, ever.</b></div>
   <div id="paper"><div class="lsub">Loading…</div></div>
   <div class="lsub" id="labCalNote">Loading…</div>
   <div id="labSvg"></div>
@@ -961,23 +970,39 @@ async function loadPaper() {
     return p; } catch { return null; }
 }
 function renderPaper(p) {
-  if (!p) { $('paper').innerHTML = '<div class="lsub">Paper trading needs server.py and the recorder.</div>'; return; }
+  if (!p || !p.strategies) { $('paper').innerHTML = '<div class="lsub">Paper trading needs server.py and the recorder.</div>'; return; }
+  const S = p.strategies;
   const usd = v => v == null ? '—' : `${v >= 0 ? '+' : '−'}$${Math.abs(v).toFixed(2)}`;
-  const tr = p.trades.slice(-8).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td><td>${t.side.toUpperCase()}</td><td>${t.minute}</td>`
-    + `<td>${t.decision_ask.toFixed(1)}¢</td><td>${t.fill_ask.toFixed(1)}¢</td><td>${t.fee}¢</td>`
-    + `<td>${t.won == null ? 'waiting' : t.won ? '✓ right' : '✗ wrong'}</td><td style="color:${t.pnl == null ? '' : t.pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${t.pnl == null ? '—' : sgn(t.pnl, 0) + '¢'}</td></tr>`).join('');
-  $('paper').innerHTML = `<div class="lsub">Strategy: <b style="color:#fff">${esc(p.name)}</b> · up: <code>${esc(p.rule.up || '—')}</code> · down: <code>${esc(p.rule.down || '—')}</code><br>${esc(p.note || '')}</div>`
-    + `<div class="pmsg ${p.status}" style="margin-top:8px">${esc(p.message || '')}</div>`
-    + `<div class="pstats" style="margin-top:8px">`
-    + `<div class="pstat"><div class="k">Paper trades</div><div class="v">${p.n_total}</div><div class="s">${p.n_settled} settled · ${p.n_open} open</div></div>`
-    + `<div class="pstat"><div class="k">Paper P&L</div><div class="v" style="color:${(p.live_total || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">${usd(p.live_total)}</div><div class="s">${sgn(p.live_per_trade, 1)}¢ per trade</div></div>`
-    + `<div class="pstat"><div class="k">Backtest expected</div><div class="v">${usd(p.exp_total)}</div><div class="s">${sgn(p.exp_per_trade, 1)}¢ per trade</div></div>`
-    + `<div class="pstat"><div class="k">Normal range now</div><div class="v">${p.exp_total == null ? '—' : `±$${p.band.toFixed(2)}`}</div><div class="s">±2 sd around expected</div></div>`
-    + `<div class="pstat"><div class="k">Win rate</div><div class="v">${p.win_rate == null ? '—' : (p.win_rate * 100).toFixed(1) + '%'}</div><div class="s">${p.exp_trades_per_day ? `backtest: ~${p.exp_trades_per_day.toFixed(0)} trades/day` : ''}</div></div>`
-    + `<div class="pstat"><div class="k">Slippage</div><div class="v">${sgn(p.avg_slippage, 1)}¢</div><div class="s">fill vs backtest price</div></div></div>`
-    + `<div style="margin-top:8px">${p.svg}</div>`
-    + `<div class="lsub" style="margin-top:4px">Expected = ${esc(p.exp_source || '—')}.</div>`
-    + (tr ? `<table style="margin-top:6px"><tr><th>Window</th><th>Side</th><th>Minute</th><th>Backtest price</th><th>Live fill</th><th>Fee</th><th>Result</th><th>P&L</th></tr>${tr}</table>` : '');
+  const col = v => v == null ? '' : v >= 0 ? 'var(--green)' : 'var(--red)';
+  const vcls = l => l === 'looking real' ? 'real' : l === 'not working' ? 'bad' : 'early';
+  const row = (k, f) => `<tr><td>${k}</td>${S.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
+  const table = `<table class="ptab"><tr><th></th>${S.map(x => `<th>${esc(x.short)}</th>`).join('')}</tr>`
+    + row('Verdict (locked)', x => `<span class="verd ${vcls(x.verdict.label)}">${x.verdict.label.toUpperCase()}</span>`)
+    + row('Paper trades', x => `${x.n_total} <span class="dim">(${x.n_settled} settled · ${x.n_open} open)</span>`)
+    + row('Win rate', x => x.win_rate == null ? '—' : (x.win_rate * 100).toFixed(1) + '%')
+    + row('Profit per trade', x => x.live_per_trade == null ? '—' : `<span style="color:${col(x.live_per_trade)}">${sgn(x.live_per_trade, 2)}¢</span>`)
+    + row('Total paper P&L', x => !x.n_settled ? '—' : `<b style="color:${col(x.live_total)}">${usd(x.live_total)}</b>`)
+    + row('Expected (backtest)', x => `${sgn(x.exp_per_trade, 2)}¢/trade · ${usd(x.exp_total)} <span class="dim">±$${(x.band || 0).toFixed(2)} normal range</span>`)
+    + row('Live vs expected', x => `<span class="pmsg ${x.status}">${esc(x.message || '')}</span>`)
+    + row('Slippage (fill − backtest price)', x => x.avg_slippage == null ? '—' : `${sgn(x.avg_slippage, 1)}¢`)
+    + '</table>';
+  const card = x => {
+    const tr = (x.trades || []).slice(-6).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td><td>${t.side.toUpperCase()}</td><td>${t.minute}</td>`
+      + `<td>${t.fill_ask.toFixed(1)}¢</td><td>${t.fee}¢</td><td>${t.won == null ? 'waiting' : t.won ? '✓' : '✗'}</td>`
+      + `<td style="color:${col(t.pnl)}">${t.pnl == null ? '—' : sgn(t.pnl, 0) + '¢'}</td></tr>`).join('');
+    const fit = x.fit === undefined ? '' : !x.fit ? '<br><b style="color:var(--amber)">Not trained yet</b> (the recorder trains it a few minutes after it starts).'
+      : `<br>Last retrained ${new Date(x.fit.fitted_at * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})} on ${x.fit.days.toFixed(1)} days of finished windows${x.fit.usable ? '' : ' · <b style="color:var(--amber)">not trading (fit too old or under 7 days of data)</b>'}.`;
+    return `<div class="pcard"><div class="ph"><b>${esc(x.name)}</b> <span class="verd ${vcls(x.verdict.label)}">${x.verdict.label.toUpperCase()}</span></div>`
+      + `<div class="lsub">${esc(x.verdict.text)}</div>`
+      + `<div class="lsub"><code>${esc(x.rule_text)}</code><br>${esc(x.note || '')}${fit}</div>`
+      + x.svg + `<div class="lsub">Expected = ${esc(x.exp_source || '—')}.</div>`
+      + (tr ? `<table><tr><th>Window</th><th>Side</th><th>Min</th><th>Fill</th><th>Fee</th><th>Won</th><th>P&L</th></tr>${tr}</table>` : '')
+      + '</div>';
+  };
+  $('paper').innerHTML = table
+    + `<div class="lsub" style="margin-top:6px">Verdict rule (locked in <code>${esc(p.rules_file)}</code>): decided on the first ${p.verdict_n} settled trades. `
+    + `<b>Looking real</b> = profit after fees and p under ${p.verdict_p} (unlikely to be luck). <b>Not working</b> = anything else. Until then: <b>too early</b>.</div>`
+    + `<div class="pgrid">${S.map(card).join('')}</div>`;
 }
 setInterval(loadPaper, 60000); setTimeout(loadPaper, 3000);
 
