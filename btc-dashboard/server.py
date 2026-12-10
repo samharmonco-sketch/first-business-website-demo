@@ -84,7 +84,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.research(url.path.rsplit("/", 1)[1], market if market.isalnum() else "")
         if url.path == "/":
             self.path = "/index.html"
+        self._nocache = url.path in ("/", "/index.html")   # always fetch the newest page after an update
         return super().do_GET()
+
+    def end_headers(self):
+        if getattr(self, "_nocache", False):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def kalshi(self, query):
         params = {k: v for k, v in urllib.parse.parse_qsl(query) if k in ALLOWED_PARAMS}

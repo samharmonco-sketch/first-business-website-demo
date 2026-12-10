@@ -395,6 +395,45 @@ def started_by():
     return "Terminal / by hand" if sys.stdin and sys.stdin.isatty() else "another program"
 
 
+# ---------- staying awake, noticing sleep, and restarting when stuck ----------
+WATCHDOG_SECS = 300      # main loop stuck this long (not counting Mac sleep) -> exit, launchd restarts us
+_beat = {"mono": time.monotonic()}
+
+
+def keep_mac_awake():
+    """macOS: hold a "don't idle-sleep" assertion for exactly as long as this process lives.
+    `caffeinate -w PID` releases it the moment the recorder exits, even after a crash.
+    -i: no idle sleep (on battery too). -s: no system sleep at all while on the charger.
+    Closing a laptop lid still sleeps the Mac unless an external display is connected.
+    Set BTC_ALLOW_SLEEP=1 to turn this off."""
+    if sys.platform != "darwin" or os.environ.get("BTC_ALLOW_SLEEP") == "1":
+        return None
+    try:
+        import subprocess
+        p = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-s", "-w", str(os.getpid())],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log.info("keeping the Mac awake while recording (caffeinate pid %d; a closed laptop lid still sleeps)", p.pid)
+        return p
+    except Exception as e:
+        log.warning("couldn't keep the Mac awake (caffeinate: %s); it may sleep and stop recording", e)
+        return None
+
+
+def watchdog():
+    """Exit if the main loop hasn't finished a round in WATCHDOG_SECS. Uses the monotonic clock, which
+    pauses while the Mac sleeps, so sleeping never triggers it; only a real hang does."""
+    while not stop.wait(30):
+        stuck = time.monotonic() - _beat["mono"]
+        if stuck > WATCHDOG_SECS:
+            log.error("WATCHDOG: main loop stuck for %.0f s (network hang?). Exiting so launchd restarts the recorder.", stuck)
+            logging.shutdown()
+            os._exit(3)
+
+
+def fmt_clock(t):
+    return time.strftime("%b %d %H:%M:%S", time.localtime(t))
+
+
 def main():
     setup_logging()
     for sig in ("SIGTERM", "SIGHUP", "SIGINT"):
@@ -413,6 +452,8 @@ def main():
         log.warning("learning model OFF: research/model.py didn't load (%s); momentum still paper-trades", paper.MODEL_ERROR)
     else:
         log.info("learning model: loaded; first training check about 2 minutes after start, then every 10 minutes")
+    keep_mac_awake()
+    threading.Thread(target=watchdog, daemon=True, name="watchdog").start()
     if markets:
         markets.start(stop, log)
     else:
@@ -442,7 +483,18 @@ def main():
     pool = ThreadPoolExecutor(max_workers=6)
     last_settle = last_candles = 0
     next_tick = time.time()
+    last_wall, last_mono = time.time(), time.monotonic()
     while not stop.is_set():
+        # Sleep check: the wall clock keeps going while the Mac sleeps, the monotonic clock doesn't.
+        wall, mono = time.time(), time.monotonic()
+        slept = (wall - last_wall) - (mono - last_mono)
+        if slept > 60:
+            log.warning("MAC WAS ASLEEP: no recording from %s to %s (%.0f min). See README: keep the Mac awake.",
+                        fmt_clock(last_wall), fmt_clock(wall), slept / 60)
+        elif wall - last_wall > 60:
+            log.warning("STALLED: the recorder loop paused %.0f s without the Mac sleeping (slow network or busy Mac)", wall - last_wall)
+        last_wall, last_mono = wall, mono
+        _beat["mono"] = mono
         try:
             row = sample(db, pool)
             if paper:

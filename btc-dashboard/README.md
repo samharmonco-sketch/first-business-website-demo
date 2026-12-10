@@ -34,10 +34,16 @@ Your browser opens http://localhost:8000. Leave the Terminal window open; Ctrl+C
    itself within 30 seconds if it ever stops. It ends by printing **OK: the recorder is running in the background**.
    If it prints anything else, follow what it says (usually: System Settings → General → Login Items & Extensions →
    turn on `python3` under "Allow in the Background").
-3. Stop the Mac from sleeping while plugged in: System Settings → Battery → Options → turn on
-   "Prevent automatic sleeping on power adapter when the display is off". (A Mac records nothing while asleep or
-   with the lid closed. The recorder fills those gaps from 1-minute history when it wakes, but 5-second samples
-   for that time are lost.)
+3. **Keep the Mac awake.** While the recorder runs, it stops the Mac from idle-sleeping (it runs `caffeinate`
+   tied to its own process; that ends the moment the recorder stops). Three things still stop recording:
+   - **Closing the lid.** A closed laptop sleeps anyway, unless it's on the charger with an external display.
+   - **Battery settings.** Make the Mac stay awake on the charger even with the screen off: System Settings →
+     Battery → Options → turn on "Prevent automatic sleeping on power adapter when the display is off".
+     Or in Terminal, once: `sudo pmset -c sleep 0` (asks for your Mac password; `-c` means on the charger only).
+   - **Power cuts.** Have the Mac start again after a power cut: `sudo pmset -a autorestart 1`.
+
+   A Mac records nothing while asleep. The recorder fills those gaps from 1-minute history when it wakes, but
+   the 5-second samples for that time are lost. For true 24/7, see [CLOUD-PLAN.md](CLOUD-PLAN.md).
 
 Check that it's working:
 
@@ -45,7 +51,31 @@ Check that it's working:
 bash ~/btc-dashboard/status-mac.sh
 ```
 
-It should say **RUNNING** and "Last sample saved N seconds ago" (under 30). To watch the log live:
+It should say **RUNNING**, "Last sample saved N seconds ago" (under 30), **Keep-awake: ON** and **Watchdog: ON**.
+
+**When was it running, and why did it stop?**
+
+```
+python3 ~/btc-dashboard/diagnose.py
+```
+
+It lists the last 48 hours (`--hours 168` for a week) as recording / not recording. Each gap gets its cause:
+- **Mac asleep**, with macOS's reason: idle, lid closed;
+- **stopped**, with the signal (log out, shutdown, Ctrl+C);
+- **crashed / force-quit**;
+- **stuck** (restarted by the recorder's watchdog);
+- **network trouble**.
+
+It reads `recorder.db`, `recorder.log` and macOS's own sleep log (`pmset -g log`).
+
+**Notifications.** A small watchdog (installed with the recorder, runs every 2 minutes) shows a macOS
+notification if recording stops for more than 5 minutes. After the Mac wakes up, you get one notification
+saying how long it missed and why. Test it with `python3 ~/btc-dashboard/watchdog.py --test`.
+
+**Uptime on the dashboard.** Under the RECORDER LIVE badge: the share of time it really recorded, for today
+(since midnight Eastern) and for the last 7 days. It turns red with ⚠ below 95%.
+
+To watch the log live:
 
 ```
 tail -f ~/btc-dashboard/recorder.log
@@ -121,4 +151,9 @@ crashes before logging starts go to `recorder-crash.log`.
 - **Research Lab says the learning model is "Not trained yet"**: run `python3 research/model.py status` in
   `~/btc-dashboard`. It shows whether it trained, and if not, why (from the recorder log).
   `python3 research/model.py train` trains it immediately.
+- **Uptime is low / the recorder keeps stopping**: run `python3 ~/btc-dashboard/diagnose.py`. It says why
+  for each gap. Usually it's sleep: keep the lid open and the Mac plugged in, or use a cloud server
+  ([CLOUD-PLAN.md](CLOUD-PLAN.md)).
+- **The page looks old after updating**: reload it (Cmd+Shift+R). The server now tells the browser to always fetch
+  the newest page.
 - **Badge says NO RECORDER**: `recorder.db` doesn't exist yet. Start the recorder (above).

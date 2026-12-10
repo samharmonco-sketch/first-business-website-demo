@@ -9,3 +9,5 @@ research/reports/
 history.db
 history.db-wal
 history.db-shm
+watchdog.json
+watchdog.log

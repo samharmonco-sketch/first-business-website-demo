@@ -158,7 +158,32 @@ def status_payload(db, now):
         "recorder_live": bool(last[0] and now - last[0] < 30),
         "windows": w[0], "first_window": w[1], "settled": w[2] or 0, "with_yes_open": w[3] or 0,
         "coverage": coverage_payload(db, now),
+        "uptime": uptime_payload(db, now),
     }
+
+
+def uptime_payload(db, now):
+    """Share of the time the recorder was really recording (5-second samples saved / samples possible),
+    measured against time that has passed: today since midnight Eastern, and the last 7 days
+    (or since the very first sample, if that is more recent)."""
+    try:
+        from zoneinfo import ZoneInfo
+        from datetime import datetime
+        d = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
+        midnight = int(d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    except Exception:
+        midnight = now - now % 86400
+    first = db.execute("SELECT MIN(ts) FROM samples").fetchone()[0]
+    def pct(start):
+        start = max(start, first or now)
+        span = now - start
+        if span < 60:
+            return None
+        n = db.execute("SELECT COUNT(*) FROM samples WHERE ts >= ? AND ts <= ?", (start, now)).fetchone()[0]
+        return round(min(100.0, 100 * n * 5 / span), 1)
+    week_from = max(now - 7 * 86400, first or now)
+    return {"today_pct": pct(midnight), "week_pct": pct(now - 7 * 86400), "week_from": week_from,
+            "week_full": week_from <= now - 7 * 86400 + 3600, "warn_below": 95}
 
 
 # ---------- My calls ----------

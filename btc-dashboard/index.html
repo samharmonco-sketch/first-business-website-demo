@@ -37,6 +37,8 @@
   .hstat.big .v{font-size:calc(29 * var(--u))}
   .hstat .s{font-size:calc(10 * var(--u));color:var(--dim)}
   .pill{display:inline-block;margin-top:calc(3 * var(--u));padding:calc(2 * var(--u)) calc(9 * var(--u));border-radius:calc(10 * var(--u));border:1px solid var(--green);color:var(--green);font-size:calc(9.5 * var(--u));font-weight:800;background:rgba(61,220,132,.1)}
+  .uptime{margin-top:calc(2 * var(--u));font-size:calc(8.5 * var(--u));font-weight:800;color:var(--dim);white-space:nowrap;letter-spacing:.02em}
+  .uptime.bad{color:#fff;background:var(--red);border-radius:calc(3 * var(--u));padding:0 calc(5 * var(--u))}
   .pill.sim{border-color:var(--amber);color:var(--amber);background:rgba(255,182,39,.1)}
   .vsep{width:1px;align-self:stretch;background:var(--line)}
 
@@ -220,7 +222,7 @@
     <div class="hstat big"><div class="k">Window closes in</div><div class="v" id="hCd">--:--</div><div class="s" id="hTicker">—</div></div>
     <div class="vsep"></div>
     <div class="hstat"><div class="k" id="hYesK">Yes (Up) costs</div><div class="v" id="hYes">—</div><div class="s" id="hYesS">= market's chance of Up</div></div>
-    <div class="hstat"><div class="k">Eastern time</div><div class="v" id="hClock">--:--:--</div><div class="pill" id="hPill">● CONNECTING</div></div>
+    <div class="hstat"><div class="k">Eastern time</div><div class="v" id="hClock">--:--:--</div><div class="pill" id="hPill">● CONNECTING</div><div class="uptime" id="hUp" title="Share of time the recorder was really recording (5-second samples saved vs possible)"></div></div>
   </div>
 </header>
 
@@ -643,6 +645,15 @@ function updateSide() {
   const recOn = state.db && state.db.recorder_live;
   $('hPill').textContent = state.simulated ? '● SIMULATED DATA' : recOn ? '● RECORDER LIVE' : state.db ? '● RECORDER STOPPED' : '● NO RECORDER';
   $('hPill').className = 'pill' + (state.simulated || !recOn ? ' sim' : '');
+  const up = state.db && state.db.uptime;
+  if (up && up.week_pct != null) {
+    const f = v => v == null ? '—' : `${v >= 99.95 ? 100 : v.toFixed(v < 10 ? 1 : 0)}%`;
+    const low = (up.today_pct != null && up.today_pct < up.warn_below) || up.week_pct < up.warn_below;
+    const wk = up.week_full ? '7 days' : `since ${new Date(up.week_from * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}`;
+    $('hUp').textContent = `${low ? '⚠ ' : ''}UPTIME today ${f(up.today_pct)} · ${wk} ${f(up.week_pct)}`;
+    $('hUp').className = 'uptime' + (low ? ' bad' : '');
+    $('hUp').title = low ? `Below ${up.warn_below}%: the recorder missed data. In Terminal: python3 diagnose.py` : 'Share of time the recorder was really recording';
+  } else { $('hUp').textContent = ''; }
   $('feeds').textContent = `${state.simulated ? 0 : state.sources.length}/3 FEEDS LIVE`;
   const w = currentWindow(), p = state.price; if (!w || !p) return;
 
@@ -700,7 +711,7 @@ function renderPanels() {
     $('sbDayK').textContent = '5-second data (goal: 7 full days)';
     $('sbDay').textContent = `${f} full day${f === 1 ? '' : 's'}`;
     $('sbBar').style.width = Math.min(100, (f + Math.min(cov.today_pct, 100) / 100) / 7 * 100) + '%';
-    $('sbDayS').textContent = `today ${cov.today_pct.toFixed(0)}% so far${cov.partial_days ? ` · ${cov.partial_days} partial day${cov.partial_days === 1 ? '' : 's'}` : ''} · ${dTxt} days of 1-min history`;
+    $('sbDayS').textContent = `today ${cov.today_pct.toFixed(0)}% of 24 h${cov.partial_days ? ` · ${cov.partial_days} partial day${cov.partial_days === 1 ? '' : 's'}` : ''} · ${dTxt} days of 1-min history`;
   } else {
     $('sbDayK').textContent = 'Price history (15-min windows)';
     $('sbDay').textContent = days >= 7 ? `${dTxt} days` : `Day ${dTxt} of 7`;

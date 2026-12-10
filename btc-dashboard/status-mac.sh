@@ -45,5 +45,14 @@ except Exception:
     print("Learning model: NOT TRAINED YET. Details:  python3 research/model.py status")
 PY
 fi
+if pmset -g assertions 2>/dev/null | grep -qi "caffeinate"; then
+  echo "Keep-awake: ON (the recorder is stopping the Mac from idle-sleeping)."
+else
+  echo "Keep-awake: OFF. The Mac can sleep and stop recording. Update, then run: bash $DIR/install-mac.sh"
+fi
+launchctl print "$DOMAIN/com.btcdashboard.watchdog" >/dev/null 2>&1 \
+  && echo "Watchdog: ON (notifies you if recording stops for 5+ minutes)." \
+  || echo "Watchdog: OFF. Run: bash $DIR/install-mac.sh"
+echo "Full history of when it ran and why it stopped:  python3 $DIR/diagnose.py"
 echo "Latest log lines:"
 tail -n 4 "$DIR/recorder.log" 2>/dev/null | sed 's/^/   /'

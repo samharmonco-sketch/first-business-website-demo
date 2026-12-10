@@ -79,6 +79,32 @@ if [ -z "$ok" ]; then
   exit 1
 fi
 
+# The watchdog: every 2 minutes it checks the recorder is still saving data, and shows a macOS
+# notification if it stopped for more than 5 minutes (a stopped recorder can't warn you itself).
+WLABEL="com.btcdashboard.watchdog"
+WPLIST="$HOME/Library/LaunchAgents/$WLABEL.plist"
+launchctl bootout "$DOMAIN/$WLABEL" 2>/dev/null
+for _ in $(seq 1 20); do launchctl print "$DOMAIN/$WLABEL" >/dev/null 2>&1 || break; sleep 0.5; done
+cat > "$WPLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$WLABEL</string>
+  <key>ProgramArguments</key><array><string>$PYREAL</string><string>$DIR/watchdog.py</string></array>
+  <key>WorkingDirectory</key><string>$DIR</string>
+  <key>StartInterval</key><integer>120</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>$DIR/watchdog.log</string>
+  <key>StandardErrorPath</key><string>$DIR/watchdog.log</string>
+</dict></plist>
+PL
+launchctl enable "$DOMAIN/$WLABEL" 2>/dev/null
+if plutil -lint "$WPLIST" >/dev/null && launchctl bootstrap "$DOMAIN" "$WPLIST" 2>/dev/null; then
+  say "Watchdog on: you'll get a notification if recording stops for more than 5 minutes."
+else
+  say "(The watchdog didn't load; recording is unaffected. Notifications for stops won't appear.)"
+fi
+
 # Check it's really running: launchd says "running" AND the recorder wrote a fresh start line.
 say "Starting…"
 for _ in $(seq 1 30); do
@@ -92,7 +118,9 @@ for _ in $(seq 1 30); do
       say "(A copy you started by hand in Terminal is also running. The background one takes over"
       say " automatically when you close that Terminal window or press Ctrl+C in it.)"
     fi
-    say "It keeps running after you quit Terminal, and starts again after a restart."
+    say "It keeps running after you quit Terminal, restarts within 30 seconds after any crash, and"
+    say "starts again after a restart. While it runs it keeps the Mac from going to sleep on its own"
+    say "(a closed laptop lid still sleeps it: keep the lid open, or see README)."
     say "Check it any time with:   bash $DIR/status-mac.sh"
     exit 0
   fi
