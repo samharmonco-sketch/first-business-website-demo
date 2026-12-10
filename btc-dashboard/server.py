@@ -79,7 +79,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.calls_get()
         if url.path == "/api/calls.csv":
             return self.calls_csv()
-        if url.path in ("/api/research/calibration", "/api/research/runs", "/api/research/paper"):
+        if url.path in ("/api/research/calibration", "/api/research/runs", "/api/research/paper",
+                        "/api/research/pipeline", "/api/research/findings"):
             market = (urllib.parse.parse_qs(url.query).get("market") or [""])[0]
             return self.research(url.path.rsplit("/", 1)[1], market if market.isalnum() else "")
         if url.path == "/":
@@ -142,6 +143,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if kind == "paper":
                     from research import paper
                     data = paper.payload(conn)
+                elif kind == "pipeline":
+                    from research import pipeline
+                    data = pipeline.payload(conn)
+                elif kind == "findings":
+                    from research import knowledge
+                    data = dict(findings=knowledge.latest(conn, 8), file="research/FINDINGS.md")
                 else:
                     data = engine.calibration_payload(conn, market or None) if kind == "calibration" else engine.latest_runs(conn)
             finally:

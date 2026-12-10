@@ -115,7 +115,14 @@ The panel shows that range for your number of calls, so a lucky streak doesn't f
 ## Research lab
 
 `research/` tests whether any rule could beat these markets after fees. It uses training data, a one-time holdout test
-and a no-look-ahead check. Start with `research/README.md`. Weekly summary: `python3 research/report.py`. On the dashboard, click **RESEARCH LAB ↗** (next to the title).
+and a no-look-ahead check. Start with `research/README.md`. On the dashboard, click **RESEARCH LAB ↗** (next to the title).
+
+- **Weekly report:** `python3 weekly.py` prints a plain-English summary (uptime and gaps, paper trades vs expected,
+  your calls vs break-even, calibration in every market and what changed since last week, the idea pipeline, what was
+  learned) and saves it to the knowledge log.
+- **Idea pipeline:** `python3 research/pipeline.py` lists every strategy idea: written down first, tested on training
+  data only, and locked for live paper trading only if it passes. The recorder runs it by itself every hour.
+- **Knowledge log:** `research/FINDINGS.md`, rewritten automatically after every test, verdict and weekly report.
 
 ## What gets recorded
 
@@ -124,13 +131,17 @@ and a no-look-ahead check. Start with `research/README.md`. Weekly summary: `pyt
 - **Your calls** (`calls` table): see My calls above.
 - **Every window** (`windows` table): Kalshi target, official settlement value and result, YES ask one minute after
   open, and the stand-in 60-second averages at open and close.
-- **Other Kalshi crypto 15-minute markets** (`markets.py`): ETH, SOL, XRP, DOGE, BNB, ZEC, HYPE and NEAR. Each is
+- **Other Kalshi crypto 15-minute markets** (`markets.py`): ETH, SOL, XRP, DOGE, BNB, ZEC, HYPE and NEAR, plus BCH,
+  ADA and TON, which Kalshi lists but had no open markets on Dec 10 (the recorder checks every 15 minutes and starts
+  saving them by itself the moment they open). Each is
   one "price up in the next 15 minutes?" market per window, the same format as BTC. The recorder saves them in
   their own tables (`mwindows`, `msamples`, `mkalshi1m`, `mcandles1m`, with a `series` column), with the same
   schedule: every 5 seconds the YES bid/ask plus the coin's Kraken price, results every minute, and 14 days of
   history in the background. They run in separate threads, so a problem there can't affect BTC recording.
-  Kalshi's hourly crypto markets aren't included: each hour is a ladder of about 100 above/below strikes, not one
-  up/down market. The Research Lab's calibration view has a market picker.
+- **Hourly BTC** (`KXBTCD`, shown as "BTC hourly"): each hour Kalshi lists a ladder of about 190 "BTC at or above $X
+  at the end of the hour?" markets. The recorder saves the ONE whose price-to-beat is closest to BTC's price when the
+  hour starts, which makes it the same up/down format as the 15-minute markets, just 60 minutes long. Same tables,
+  14 days of history. The Research Lab's calibration view has a market picker for all of them.
 - **On start and every 6 hours**: 14 days of 1-minute exchange prices, settled Kalshi windows, and Kalshi's
   minute-by-minute YES bid/ask for every window (`kalshi1m`, used by the research lab), filling any gaps.
 

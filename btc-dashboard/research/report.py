@@ -185,7 +185,8 @@ def calls_section(db, since, out):
 
 
 # ---------------------------------------------------------------- 4) calibration
-def calibration_section(db, out):
+def calibration_section(db, out, flags=None):
+    """flags (optional list): receives an id for every flagged cell, so weekly.py can say what's new."""
     out.append("4. CALIBRATION CELLS THAT STAND OUT (all markets, training data only)")
     total_cells = total_flags = 0
     notes = []
@@ -204,6 +205,8 @@ def calibration_section(db, out):
         head = f"   {m['label']}: {c['train_windows']:,} windows, {c['flagged']} of {c['cells']} cells flagged (about {c['by_chance']} expected by luck)."
         notes.append(head)
         for bl, x in flagged:
+            if flags is not None:
+                flags.append(f"{m['label']} · {bl} · YES {x['lo']}–{x['hi']}¢")
             notes.append(f"     - {bl}, YES {x['lo']}–{x['hi']}¢: priced {x['avg_price']:.0f}¢ on average, Up actually won "
                          f"{100 * x['rate']:.0f}% of {x['n']} windows ({x['flag'].lower()}).")
     out.extend(notes)
@@ -214,13 +217,15 @@ def calibration_section(db, out):
                             else "That is more than luck usually produces. The flagged cells are ideas to backtest on the holdout, not findings."))
 
 
-def build_report(db, days=7, now=None):
+def build_report(db, days=7, now=None, flags=None, extra=()):
+    """extra: more section functions fn(db, since, now, out), added by weekly.py."""
     now = int(now or time.time())
     since = now - days * 86400
     out = [f"WEEKLY REPORT · {when(since, '%b %d')} – {when(now, '%b %d %I:%M %p')} ({days} days)",
            "Read-only summary. No orders are ever placed.", ""]
-    for fn in (lambda: recorder_section(db, since, now, out), lambda: paper_section(db, since, out),
-               lambda: calls_section(db, since, out), lambda: calibration_section(db, out)):
+    for fn in [lambda: recorder_section(db, since, now, out), lambda: paper_section(db, since, out),
+               lambda: calls_section(db, since, out), lambda: calibration_section(db, out, flags)] + \
+              [lambda f=f: f(db, since, now, out) for f in extra]:
         try:
             fn()
         except Exception as e:

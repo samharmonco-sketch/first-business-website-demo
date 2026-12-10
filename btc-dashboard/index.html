@@ -195,6 +195,10 @@
   .pcard{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
   .pcard .ph{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#fff}
   .pcard code{white-space:normal}
+  .itab td,.itab th{white-space:normal!important;vertical-align:top} .itab td:first-child{max-width:640px} .itab .dim{color:var(--dim)}
+  .find{border-top:1px solid var(--line);padding:4px 0} .find summary{cursor:pointer;color:#dfe6ea}
+  .find .fk{font-size:10px;font-weight:700;color:var(--teal,#2ad4c4);text-transform:uppercase;margin:0 4px}
+  .find pre{white-space:pre-wrap;font-size:11px;color:var(--mid);max-height:340px;overflow:auto}
   .calpick{background:#0a0d10;color:#fff;border:1px solid var(--line2);border-radius:4px;font:inherit;padding:2px 6px;margin:0 4px}
   .labcard code{background:#0a0d10;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
   #unit{position:absolute;visibility:hidden;width:calc(1000 * var(--u));height:0}
@@ -316,6 +320,8 @@
   <h3><span>RESEARCH LAB <span class="teal">// HOW OFTEN DOES THE PRICE TELL THE TRUTH?</span></span><button id="labClose">Close</button></h3>
   <div class="lsub"><b style="color:#fff">Paper trading, live · two strategies side by side</b>: every trade each would make, logged in real time by the recorder at the live ask. <b>No orders are placed, ever.</b></div>
   <div id="paper"><div class="lsub">Loading…</div></div>
+  <div id="findings"></div>
+  <div id="pipeline"></div>
   <div class="lsub" id="labCalNote">Loading…</div>
   <div id="labSvg"></div>
   <div class="lsub"><b style="color:#fff">Backtests</b> (latest run of each strategy). Run them on your Mac with
@@ -998,8 +1004,18 @@ function renderPaper(p) {
     + row('Live vs expected', x => `<span class="pmsg ${x.status}">${esc(x.message || '')}</span>`)
     + row('Slippage (fill − backtest price)', x => x.avg_slippage == null ? '—' : `${sgn(x.avg_slippage, 1)}¢`)
     + '</table>';
-  const card = x => {
-    const tr = (x.trades || []).slice(-6).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td><td>${t.side.toUpperCase()}</td><td title="Decided at the end of minute ${t.minute} of 15">${15 - t.minute} min</td>`
+  $('paper').innerHTML = table
+    + `<div class="lsub" style="margin-top:6px">Verdict rule (locked in <code>${esc(p.rules_file)}</code>): decided on the first ${p.verdict_n} settled trades. `
+    + `<b>Looking real</b> = profit after fees and p under ${p.verdict_p} (unlikely to be luck). <b>Not working</b> = anything else. Until then: <b>too early</b>.</div>`
+    + (p.model_error ? `<div class="pmsg alert" style="margin-top:6px">The learning model didn't load: ${esc(p.model_error)}. Run <code>python3 research/model.py status</code> in Terminal.</div>` : '')
+    + `<div class="pgrid">${S.map(paperCard).join('')}</div>`;
+}
+function paperCard(x) {
+  const col = v => v == null ? '' : v >= 0 ? 'var(--green)' : 'var(--red)';
+  const vcls = l => l === 'looking real' ? 'real' : l === 'not working' ? 'bad' : 'early';
+  {
+    const mk = (x.trades || []).some(t => t.market);
+    const tr = (x.trades || []).slice(-6).reverse().map(t => `<tr><td>${et(t.t).date.slice(5)} ${hhmm(t.t)}</td>${mk ? `<td>${esc(t.market || '')}</td>` : ''}<td>${t.side.toUpperCase()}</td><td title="Decided at the end of minute ${t.minute} of 15">${15 - t.minute} min</td>`
       + `<td>${t.fill_ask.toFixed(1)}¢</td><td>${t.fee}¢</td><td>${t.won == null ? 'waiting' : t.won ? '✓' : '✗'}</td>`
       + `<td style="color:${col(t.pnl)}">${t.pnl == null ? '—' : sgn(t.pnl, 0) + '¢'}</td></tr>`).join('');
     const fit = x.fit === undefined ? '' : !x.fit ? '<br><b style="color:var(--amber)">Not trained yet</b> (the recorder trains it about 2 minutes after it starts). Check why in Terminal: <code>python3 research/model.py status</code>'
@@ -1008,14 +1024,34 @@ function renderPaper(p) {
       + `<div class="lsub">${esc(x.verdict.text)}</div>`
       + `<div class="lsub"><code>${esc(x.rule_text)}</code><br>${esc(x.note || '')}${fit}</div>`
       + x.svg + `<div class="lsub">Expected = ${esc(x.exp_source || '—')}.</div>`
-      + (tr ? `<table><tr><th>Window</th><th>Side</th><th>Time left</th><th>Fill</th><th>Fee</th><th>Won</th><th>P&L</th></tr>${tr}</table>` : '')
+      + (tr ? `<table><tr><th>Window</th>${mk ? '<th>Market</th>' : ''}<th>Side</th><th>Time left</th><th>Fill</th><th>Fee</th><th>Won</th><th>P&L</th></tr>${tr}</table>` : '')
       + '</div>';
-  };
-  $('paper').innerHTML = table
-    + `<div class="lsub" style="margin-top:6px">Verdict rule (locked in <code>${esc(p.rules_file)}</code>): decided on the first ${p.verdict_n} settled trades. `
-    + `<b>Looking real</b> = profit after fees and p under ${p.verdict_p} (unlikely to be luck). <b>Not working</b> = anything else. Until then: <b>too early</b>.</div>`
-    + (p.model_error ? `<div class="pmsg alert" style="margin-top:6px">The learning model didn't load: ${esc(p.model_error)}. Run <code>python3 research/model.py status</code> in Terminal.</div>` : '')
-    + `<div class="pgrid">${S.map(card).join('')}</div>`;
+  }
+}
+
+// ---------- Idea pipeline + knowledge log (read-only views) ----------
+async function loadPipeline() {
+  try {
+    const [p, f] = await Promise.all([getJSON('/api/research/pipeline', 20000), getJSON('/api/research/findings', 15000)]);
+    const day = t => t ? new Date(t * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric'}) : '—';
+    const scls = s => s === 'locked' ? 'real' : s === 'rejected' || s === 'decided' ? 'bad' : 'early';
+    const rows = p.ideas.map(i => {
+      const r = i.result;
+      return `<tr><td title="${esc(i.why)}"><b style="color:#fff">${esc(i.name)}</b><br><span class="dim">${esc(i.idea)}</span></td>`
+        + `<td>${esc(i.written)}</td><td><span class="verd ${scls(i.status)}">${esc(i.status.toUpperCase())}</span></td>`
+        + (r ? `<td>${r.trades}</td><td style="color:${r.per_trade >= 0 ? 'var(--green)' : 'var(--red)'}">${r.per_trade >= 0 ? '+' : '−'}${Math.abs(r.per_trade).toFixed(2)}¢</td>`
+             + `<td>${r.p.toFixed(3)}</td><td>${r.folds_positive} of ${r.folds.length}</td>` : '<td colspan="4" class="dim">not tested yet</td>') + '</tr>';
+    }).join('');
+    const cards = p.ideas.filter(i => i.paper).map(i => paperCard(i.paper)).join('');
+    $('pipeline').innerHTML = `<div class="lsub"><b style="color:#fff">Idea pipeline</b>: every idea is written down first, tested on training data only, and if it passes, `
+      + `locked and paper-traded live with its own ${p.verdict_n}-trade verdict (up to ${p.max_active} at a time). ${esc(p.gate_text)} Hover a name for why it might work.</div>`
+      + `<table class="itab"><tr><th>Idea</th><th>Written</th><th>Status</th><th>Trades</th><th>Per trade</th><th>p</th><th>Good periods</th></tr>${rows}</table>`
+      + (cards ? `<div class="pgrid">${cards}</div>` : '')
+      + `<div class="lsub" style="margin-top:6px">Add your own: <code>python3 research/pipeline.py add …</code> · list: <code>python3 research/pipeline.py</code></div>`;
+    $('findings').innerHTML = `<div class="lsub"><b style="color:#fff">Latest findings</b> (everything is in <code>${esc(f.file)}</code>, updated automatically)</div>`
+      + f.findings.map(e => `<details class="find"><summary><span class="dim">${day(e.ts)}</span> <span class="fk">${esc(e.kind_label)}</span> ${esc(e.title)}</summary>`
+        + (e.kind === 'weekly' ? `<pre>${esc(e.body)}</pre>` : `<div class="lsub">${esc(e.body).replace(/\n/g, '<br>')}</div>`) + '</details>').join('');
+  } catch { $('pipeline').innerHTML = ''; $('findings').innerHTML = ''; }
 }
 setInterval(loadPaper, 60000); setTimeout(loadPaper, 3000);
 
@@ -1027,7 +1063,7 @@ async function loadCal(market) {
   $('labCalNote').innerHTML = 'Loading calibration…';
   try {
     const c = await getJSON('/api/research/calibration?market=' + encodeURIComponent(market), 60000);
-    const pick = (c.markets || []).map(m => `<option value="${esc(m.series)}"${m.series === c.market ? ' selected' : ''}>${esc(m.label)} 15-min · ${num0(m.windows)} windows</option>`).join('');
+    const pick = (c.markets || []).map(m => `<option value="${esc(m.series)}"${m.series === c.market ? ' selected' : ''}>${esc(m.label)}${/hourly/.test(m.label) ? '' : ' 15-min'} · ${num0(m.windows)} windows</option>`).join('');
     const label = ((c.markets || []).find(m => m.series === c.market) || {}).label || c.market;
     $('labCalNote').innerHTML = `<b style="color:#fff">Calibration</b> <select id="calPick" class="calpick">${pick}</select> `
       + `does a YES price of 30¢ really mean Up wins 30% of the time? `
@@ -1042,6 +1078,7 @@ async function openLab(e) {
   e && e.preventDefault(); $('lab').classList.add('open');
   if (location.protocol === 'file:') { $('labCalNote').textContent = 'Run server.py to see the research lab.'; renderPaper(null); return; }
   renderPaper(await loadPaper());
+  loadPipeline();
   await loadCal(state.calMarket || 'KXBTC15M');
   try {
     const r = await getJSON('/api/research/runs', 15000);

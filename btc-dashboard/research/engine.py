@@ -77,9 +77,19 @@ def norm_cdf(x):
 class Data:
     """Everything needed to build decision points, loaded once from recorder.db."""
 
-    def __init__(self, db, since=None):
-        """since (unix seconds): load only data from then on - used by live paper trading every minute."""
+    def __init__(self, db, since=None, series=None, latest=False):
+        """since (unix seconds): load only data from then on - used by live paper trading every minute.
+        series: another recorded market (markets.py), e.g. 'KXETH15M' or 'KXBTCD' (hourly). None = BTC 15-minute,
+        exactly as before (the locked strategies use that path, unchanged).
+        latest: where 5-second samples fill a BTC minute, use the LATEST sample of its last 10 seconds instead of
+        the first (the locked strategies keep the first; new pipeline ideas use the latest, like other markets)."""
         lo = int(since or 0)
+        self.series = series if series not in (None, "KXBTC15M") else None
+        self.length = 15
+        if self.series:
+            self.vol_rel = 2e-5     # volatility floor relative to price (BTC's $1 floor is ~0.002% of its price)
+            self._load_market(db, lo, self.series)
+            return
         self.windows = [dict(open_ts=o, close_ts=c, target=t, up=(r == "yes"), settle=s, yes_open=y, ticker=tk)
                         for o, c, t, r, s, y, tk in db.execute(
                             "SELECT open_ts, close_ts, target, result, settle_value, yes_open, ticker FROM windows "
@@ -90,22 +100,72 @@ class Data:
             per.setdefault(ts + 60, []).append(c)
         self.btc = {t: statistics.median(v) for t, v in per.items()}
         # 5-second samples (newer data): fill minutes the candles miss
-        for ts, p in db.execute("SELECT ts, standin FROM samples WHERE standin IS NOT NULL AND ts % 60 >= 50 AND ts >= ?", (lo,)):
+        fill = {}
+        for ts, p in db.execute("SELECT ts, standin FROM samples WHERE standin IS NOT NULL AND ts % 60 >= 50 AND ts >= ?"
+                                + (" ORDER BY ts" if latest else ""), (lo,)):
             end = (ts // 60 + 1) * 60
-            if end not in self.btc and end - ts <= 10:
-                self.btc[end] = p
+            if end - ts <= 10 and (latest or end not in fill):
+                fill[end] = p
+        for end, p in fill.items():
+            self.btc.setdefault(end, p)
         self.kalshi = {}
         for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM kalshi1m WHERE open_ts >= ? AND ts >= ?", (lo - 900, lo)):
             self.kalshi[(o, ts)] = (b, a)
+        fill_k = {}
         # 5-second samples carry Kalshi's live book too: use them where the minute history is missing
         for ts, b, a, left in db.execute("SELECT ts, yes_bid, yes_ask, secs_left FROM samples "
-                                         "WHERE yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL AND ts >= ?", (lo,)):
+                                         "WHERE yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL AND ts >= ?"
+                                         + (" ORDER BY ts" if latest else ""), (lo,)):
             end = (ts // 60 + 1) * 60
             o = int(round((ts + left) / 60)) * 60 - 900
-            self.kalshi.setdefault((o, end), (b, a))
+            if latest or (o, end) not in fill_k:
+                fill_k[(o, end)] = (b, a)
+        for k, v in fill_k.items():
+            self.kalshi.setdefault(k, v)
 
 
-def point(data, w, m, price=None, book=None):
+    def _load_market(self, db, lo, series):
+        """Same structure for another market: windows from mwindows, the coin's price from mcandles1m (median of
+        exchanges, keyed at minute END) filled by the 5-second spot price, Kalshi's book from mkalshi1m filled by
+        the 5-second samples. Where samples fill a minute, the LATEST sample of its last 10 seconds is used."""
+        try:
+            import markets
+            coin = markets.MARKETS[series][0] if series in markets.MARKETS else "BTC"
+            self.length = markets.WINDOW_MINUTES.get(series, 15)
+        except Exception:
+            coin = series.replace("KX", "").replace("15M", "")
+        self.windows = [dict(open_ts=o, close_ts=c, target=t, up=(r == "yes"), settle=sv, yes_open=y, ticker=tk)
+                        for o, c, t, r, sv, y, tk in db.execute(
+                            "SELECT open_ts, close_ts, target, result, settle_value, yes_open, ticker FROM mwindows "
+                            "WHERE series = ? AND result IN ('yes','no') AND target IS NOT NULL AND close_ts >= ? ORDER BY open_ts",
+                            (series, lo))]
+        per = {}
+        if coin == "BTC":          # hourly BTC uses the BTC tables
+            q = db.execute("SELECT ts, c FROM candles1m WHERE ts >= ?", (lo,))
+        else:
+            q = db.execute("SELECT ts, c FROM mcandles1m WHERE coin = ? AND ts >= ?", (coin, lo))
+        for ts, c in q:
+            per.setdefault(ts + 60, []).append(c)
+        self.btc = {t: statistics.median(v) for t, v in per.items()}
+        latest = {}
+        for ts, p in db.execute("SELECT ts, spot FROM msamples WHERE series = ? AND spot IS NOT NULL AND ts % 60 >= 50 AND ts >= ? "
+                                "ORDER BY ts", (series, lo)):
+            latest[(ts // 60 + 1) * 60] = p
+        for end, p in latest.items():
+            self.btc.setdefault(end, p)
+        self.kalshi = {}
+        for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM mkalshi1m WHERE series = ? AND open_ts >= ? AND ts >= ?",
+                                      (series, lo - 3600, lo)):
+            self.kalshi[(o, ts)] = (b, a)
+        L = self.length * 60
+        latest = {}
+        for ts, b, a, left in db.execute("SELECT ts, yes_bid, yes_ask, secs_left FROM msamples WHERE series = ? AND yes_ask IS NOT NULL "
+                                         "AND ts % 60 >= 50 AND secs_left IS NOT NULL AND ts >= ? ORDER BY ts", (series, lo)):
+            latest[(int(round((ts + left) / 60)) * 60 - L, (ts // 60 + 1) * 60)] = (b, a)
+        for k, v in latest.items():
+            self.kalshi.setdefault(k, v)
+
+def point(data, w, m, price=None, book=None, length=15):
     """Features for window w at the end of minute m. `price(t)` and `book(t)` are the ONLY ways to read
     data, and they are always called with t <= decision time (selftest checks this by hiding the future)."""
     D = w["open_ts"] + 60 * m
@@ -119,8 +179,8 @@ def point(data, w, m, price=None, book=None):
     moves = [hist[k] - hist[k + 1] for k in range(VOL_MINUTES) if hist[k] is not None and hist[k + 1] is not None]
     if len(moves) < 10:
         return None
-    vol = max(statistics.pstdev(moves), 1.0)
-    left = 15 - m
+    vol = max(statistics.pstdev(moves), p * data.vol_rel if getattr(data, "vol_rel", None) else 1.0)   # BTC: $1 floor
+    left = length - m
     dist = p - w["target"]
     sd_left = vol * math.sqrt(left)
     z = dist / sd_left
@@ -135,12 +195,13 @@ def point(data, w, m, price=None, book=None):
                 yes_open=(book(w["open_ts"] + 60) or (None, None))[1] or (yb + ya) / 2)   # stamped open+60s <= D
 
 
-def build(db):
+def build(db, series=None, latest=False):
     """All decision points, grouped by window, oldest first, plus the train/holdout split."""
-    data = Data(db)
+    data = Data(db, series=series, latest=latest)
     rows = []
+    L = data.length
     for w in data.windows:
-        pts = [point(data, w, m) for m in range(1, 15)]
+        pts = [point(data, w, m, length=L) if L != 15 else point(data, w, m) for m in range(1, L)]
         pts = [x for x in pts if x]
         if pts:
             rows.append((w, pts))
@@ -327,18 +388,44 @@ def run(db, name, up=None, down=None, mode="train", built=None):
         db.execute("INSERT INTO research_holdout VALUES (?, ?, ?, ?, ?, ?, ?)",
                    (key, name, rule, int(time.time()), m["data_from"], m["data_to"], cur.lastrowid))
     db.commit()
+    log_run(m, mode, len(rows), cur.lastrowid)
     return m, note
+
+
+def log_run(m, mode, n_windows, run_id):
+    """Write the result to the knowledge log (research/FINDINGS.md). Never breaks a backtest."""
+    try:
+        import knowledge
+    except Exception:
+        try:
+            from research import knowledge
+        except Exception:
+            return
+    d = lambda t: time.strftime("%b %d", time.localtime(t)) if t else "—"
+    r = m.get("rule") or {}
+    what = {"train": "training data (in-sample, flattering)", "holdout": "the HOLDOUT (first and only look)",
+            "confirm": "newer data (confirmation)"}.get(mode, mode)
+    body = (f"Tested on {what}: {n_windows} windows, {d(m.get('data_from'))} – {d(m.get('data_to'))}. "
+            + (f"{m['trades']} trades, win rate {m['win_rate']:.1%} vs break-even {m['breakeven']:.1%}, "
+               f"{m['per_trade']:+.2f}¢ per trade (${m['profit']:+.2f}), p = {m['p_value']:.3f}. " if m.get("trades") else "")
+            + f"Verdict: {m['verdict']}. {m.get('plain', '')}"
+            + (f"\n\nUp: `{r['up']}`" if r.get("up") else "") + (f"\n\nDown: `{r['down']}`" if r.get("down") else ""))
+    knowledge.record("backtest", f"{m.get('name', 'unnamed')} [{mode}]: {m['verdict']}", body,
+                     key=f"run:{m.get('name')}:{mode}:{strategy_key(r.get('up'), r.get('down'))}:{m.get('data_to')}")
 
 
 # ---------------------------------------------------------------- calibration
 TIME_BUCKETS = [("14-11 min left", 11, 14), ("10-6 min left", 6, 10), ("5-3 min left", 3, 5), ("2-1 min left", 1, 2)]
 
 
-def calibration(rows):
+TIME_BUCKETS_HOURLY = [("59-41 min left", 41, 59), ("40-21 min left", 21, 40), ("20-6 min left", 6, 20), ("5-1 min left", 1, 5)]
+
+
+def calibration(rows, buckets=None):
     """How often Up actually won, by Kalshi YES price (mid, 10-cent buckets) and time left.
     One observation per window per time bucket (the first minute in it), so a window isn't counted 5 times."""
     out = []
-    for label, lo_m, hi_m in TIME_BUCKETS:
+    for label, lo_m, hi_m in (buckets or TIME_BUCKETS):
         cells = [dict(lo=10 * i, hi=10 * i + 10, n=0, up=0, price_sum=0.0) for i in range(10)]
         for w, pts in rows:
             f = next((f for f in pts if lo_m <= f["mins_left"] <= hi_m), None)
@@ -375,18 +462,24 @@ def market_rows(db, series):
     book = {}
     for o, ts, b, a in db.execute("SELECT open_ts, ts, yes_bid, yes_ask FROM mkalshi1m WHERE series = ?", (series,)):
         book[(o, ts)] = (b, a)
+    try:
+        import markets
+        span = markets.WINDOW_MINUTES.get(series, 15) * 60
+    except Exception:
+        span = 900
     for ts, b, a, left in db.execute("SELECT ts, yes_bid, yes_ask, secs_left FROM msamples WHERE series = ? AND "
                                      "yes_ask IS NOT NULL AND ts % 60 >= 50 AND secs_left IS NOT NULL", (series,)):
         end = (ts // 60 + 1) * 60
-        book.setdefault((int(round((ts + left) / 60)) * 60 - 900, end), (b, a))
+        book.setdefault((int(round((ts + left) / 60)) * 60 - span, end), (b, a))
     rows = []
     for o, c, r in db.execute("SELECT open_ts, close_ts, result FROM mwindows WHERE series = ? AND result IN ('yes','no') "
                               "ORDER BY open_ts", (series,)):
         pts = []
-        for m in range(1, 15):
+        L = (c - o) // 60
+        for m in range(1, L):
             q = book.get((o, o + 60 * m))
             if q and q[0] is not None and q[1] is not None:
-                pts.append(dict(minute=m, mins_left=15 - m, yes_bid=q[0], yes_ask=q[1], yes_mid=(q[0] + q[1]) / 2))
+                pts.append(dict(minute=m, mins_left=L - m, yes_bid=q[0], yes_ask=q[1], yes_mid=(q[0] + q[1]) / 2))
         if pts:
             rows.append((dict(open_ts=o, close_ts=c, up=(r == "yes")), pts))
     return rows
@@ -402,7 +495,8 @@ def markets_list(db):
     except Exception:
         labels = {}
     try:
-        for srs, n in db.execute("SELECT series, COUNT(*) FROM mwindows WHERE result IN ('yes','no') GROUP BY series ORDER BY series"):
+        for srs, n in db.execute("SELECT series, COUNT(*) FROM mwindows WHERE result IN ('yes','no') GROUP BY series "
+                                 "ORDER BY series != 'KXBTCD', series"):        # BTC hourly right after BTC
             out.append(dict(series=srs, label=labels.get(srs, srs), windows=n))
     except Exception:
         pass   # older database without the multi-market tables
@@ -416,7 +510,8 @@ def calibration_payload(db, market=None):
         train, test = rows[:cut], rows[cut:]
     else:
         data, train, test = build(db)
-    cal = calibration(train)
+    hourly = bool(market and train and train[0][0]["close_ts"] - train[0][0]["open_ts"] > 900)
+    cal = calibration(train, TIME_BUCKETS_HOURLY if hourly else None)
     cells, flagged, by_chance = chance_flags(cal)
     return dict(market=market or "KXBTC15M", markets=markets_list(db),
                 buckets=cal, svg=calibration_svg(cal), cells=cells, flagged=flagged, by_chance=by_chance, train_windows=len(train), holdout_windows=len(test),

@@ -38,6 +38,12 @@ try:                                        # live paper trading (research/paper
 except Exception as _e:                     # logged at start, so a broken import is never silent
     paper = None
     PAPER_ERROR = f"{type(_e).__name__}: {_e}"
+try:                                        # idea pipeline: tests new ideas, paper-trades locked ones (research/pipeline.py)
+    from research import pipeline
+    PIPELINE_ERROR = None
+except Exception as _e:
+    pipeline = None
+    PIPELINE_ERROR = f"{type(_e).__name__}: {_e}"
 try:                                        # other Kalshi crypto 15-minute markets (markets.py)
     import markets
     MARKETS_ERROR = None
@@ -480,6 +486,18 @@ def main():
             stop.wait(600)
     if paper:
         threading.Thread(target=retrain_loop, daemon=True).start()
+    def pipeline_loop():                 # idea pipeline: test new ideas on training data, lock, verdicts (hourly)
+        stop.wait(300)
+        while not stop.is_set():
+            try:
+                pipeline.run_due(log)
+            except Exception:
+                log.exception("idea pipeline check FAILED (will try again in an hour)")
+            stop.wait(3600)
+    if pipeline:
+        threading.Thread(target=pipeline_loop, daemon=True, name="pipeline").start()
+    else:
+        log.warning("idea pipeline OFF: research/pipeline.py didn't load (%s)", PIPELINE_ERROR)
     pool = ThreadPoolExecutor(max_workers=6)
     last_settle = last_candles = 0
     next_tick = time.time()
@@ -504,6 +522,11 @@ def main():
                                  t["name"], t["ticker"], t["minute"], 15 - t["minute"], t["side"].upper(), t["fill_ask"], t["decision_ask"])
                 except Exception as e:
                     log.warning("paper trading step failed: %s", e)
+            if pipeline:
+                try:                         # locked pipeline ideas that trade BTC (no orders)
+                    pipeline.step_live(db, "KXBTC15M", row["ts"], row.get("ticker"), row.get("yes_bid"), row.get("yes_ask"), log)
+                except Exception as e:
+                    log.warning("idea pipeline paper step failed: %s", e)
             if int(row["ts"]) % 60 < INTERVAL:
                 log.info("BTC %s (%d/3 feeds) | %s YES %s/%s¢ target %s | %.0fs left",
                          f"{row['standin']:,.2f}" if row["standin"] else "—",

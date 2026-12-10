@@ -4,8 +4,8 @@ Each of these is one "price up in next 15 mins?" market per window with a target
 KXBTC15M. Found on 2026-12-09 from Kalshi's series list (category Crypto, frequency fifteen_min), keeping
 those with real trading. BCH, TON and ADA 15-minute series exist but had no open markets.
 
-Not included: Kalshi's hourly crypto markets (KXBTCD, KXETHD, ...). Those are a ladder of ~100
-above/below strikes per hour, not one up/down market, so they don't fit this format.
+Hourly BTC (KXBTCD) is a ladder of ~190 above/below strikes per hour; we record the one strike closest to
+BTC's price at the start of each hour, which turns it into the same up/down format (see HOURLY below).
 
 Runs inside the recorder in its OWN threads with its OWN database connections, so nothing here can
 slow down or break the BTC recording. Every 5 seconds: one Kalshi request for all markets' YES bid/ask
@@ -21,6 +21,11 @@ import urllib.request
 from datetime import datetime, timezone
 
 import store
+
+try:                                       # locked pipeline ideas paper-trade these markets too
+    from research import pipeline
+except Exception:
+    pipeline = None
 
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
 UA = {"User-Agent": "btc-dashboard-recorder", "Accept": "application/json"}
@@ -38,8 +43,17 @@ MARKETS = {
     "KXZEC15M":  ("ZEC",  "ZEC-USD",  "ZECUSD",  "ZEC"),
     "KXHYPE15M": ("HYPE", "HYPE-USD", "HYPEUSD", "HYPE"),
     "KXNEAR15M": ("NEAR", "NEAR-USD", "NEARUSD", "NEAR"),
+    # listed by Kalshi but with no open markets on 2026-12-10: recorded automatically once they open
+    "KXBCH15M":  ("BCH",  "BCH-USD",  "BCHUSD",  "BCH"),
+    "KXADA15M":  ("ADA",  "ADA-USD",  "ADAUSD",  "ADA"),
+    "KXTON15M":  ("TON",  "TON-USD",  "TONUSD",  "TON"),
 }
-LABELS = dict([("KXBTC15M", "BTC")] + [(s, v[0]) for s, v in MARKETS.items()])
+# Hourly BTC. Kalshi's KXBTCD is a ladder of ~190 "BTC at or above $X at the end of the hour?" markets per
+# hour. We record ONE of them per hour - the strike closest to BTC's price when the hour starts - which makes
+# it the same up/down format as the 15-minute markets, with a 60-minute window. Prices: the BTC tables.
+HOURLY = "KXBTCD"
+WINDOW_MINUTES = dict([(s, 15) for s in MARKETS] + [(HOURLY, 60), ("KXBTC15M", 15)])
+LABELS = dict([("KXBTC15M", "BTC")] + [(s, v[0]) for s, v in MARKETS.items()] + [(HOURLY, "BTC hourly")])
 
 
 # ---------------------------------------------------------------- helpers (copies of recorder.py's, no import cycle)
@@ -106,19 +120,30 @@ def current_ticker(series, now):
 
 
 def spot_prices():
-    """All coins' last trade price on Kraken, in one request. {coin: price}"""
-    j = get_json("https://api.kraken.com/0/public/Ticker?pair=" + ",".join(v[2] for v in MARKETS.values()), tries=2)
+    """All coins' last trade price on Kraken (plus BTC, for the hourly market), in one request. {coin: price}"""
+    j = get_json("https://api.kraken.com/0/public/Ticker?pair=" + ",".join([v[2] for v in MARKETS.values()] + ["XBTUSD"]), tries=2)
     out = {}
     for key, v in (j.get("result") or {}).items():
-        for coin, _cb, _pair, tag in MARKETS.values():
+        for coin, _cb, _pair, tag in list(MARKETS.values()) + [("BTC", None, None, "XBT")]:
             if tag in key and coin not in out:
                 out[coin] = float(v["c"][0])
     return out
 
 
+def hourly_atm(close_ts, btc, settled=False):
+    """The KXBTCD market for the hour ending at close_ts whose strike is closest to the BTC price `btc`."""
+    j = get_json(f"{KALSHI}/markets?series_ticker={HOURLY}&status={'settled' if settled else 'open'}&limit=1000"
+                 f"&min_close_ts={close_ts}&max_close_ts={close_ts}", timeout=20, tries=2)
+    ms = [m for m in j.get("markets", []) if iso_ts(m["close_time"]) == close_ts and iso_ts(m["open_time"]) == close_ts - 3600
+          and m.get("floor_strike") not in (None, "") and m.get("strike_type") in ("greater", "greater_or_equal")]
+    return min(ms, key=lambda m: abs(float(m["floor_strike"]) - btc)) if ms else None
+
+
 def live_loop(stop, log):
     db = store.connect()
     cur = {}                       # series -> (ticker, open_ts, close_ts)
+    retry = {}                     # series -> don't look for its current market again before this time
+    spot = {}
     last_settle = 0
     next_tick = time.time()
     fails = 0
@@ -126,36 +151,55 @@ def live_loop(stop, log):
     while not stop.is_set():
         try:
             now = int(time.time())
+            try:
+                spot = spot_prices()
+            except Exception as e:
+                spot = {}
+                log.warning("other markets: Kraken spot prices failed: %s", e)
             for s in MARKETS:      # find the current window's ticker when it rolls over (once per 15 minutes)
-                if s not in cur or cur[s][2] <= now:
+                if (s not in cur or cur[s][2] <= now) and now >= retry.get(s, 0):
                     try:
                         m = current_ticker(s, now)
                         if m:
                             cur[s] = (m["ticker"], iso_ts(m["open_time"]), iso_ts(m["close_time"]))
-                        else:
+                        else:      # no open market: soon if it was active, else every 15 minutes (BCH/ADA/TON)
+                            retry[s] = now + (60 if s in cur else 900)
                             cur.pop(s, None)
                     except Exception as e:
+                        retry[s] = now + 60
                         log.warning("other markets: %s current market failed: %s", s, e)
+            hour_end = (now // 3600 + 1) * 3600
+            if (HOURLY not in cur or cur[HOURLY][2] <= now) and now >= retry.get(HOURLY, 0) and spot.get("BTC"):
+                try:               # once per hour: the strike nearest BTC's price as the hour starts
+                    m = hourly_atm(hour_end, spot["BTC"])
+                    if m:
+                        cur[HOURLY] = (m["ticker"], iso_ts(m["open_time"]), iso_ts(m["close_time"]))
+                    else:
+                        retry[HOURLY] = now + 120
+                except Exception as e:
+                    retry[HOURLY] = now + 120
+                    log.warning("other markets: hourly BTC market failed: %s", e)
             if cur:
                 j = get_json(f"{KALSHI}/markets?tickers={','.join(v[0] for v in cur.values())}", tries=2)
-                try:
-                    spot = spot_prices()
-                except Exception as e:
-                    spot = {}
-                    log.warning("other markets: Kraken spot prices failed: %s", e)
                 rows = []
                 for m in j.get("markets", []):
                     s, o, c = upsert_window(db, m, now)
-                    if s not in MARKETS or c <= now:
+                    if (s not in MARKETS and s != HOURLY) or c <= now:
                         continue
                     ya = cents(m, "yes_ask")
                     rows.append((s, now, m["ticker"], cents(m, "yes_bid"), ya,
                                  fnum(m.get("volume_fp") if m.get("volume_fp") is not None else m.get("volume")),
-                                 fnum(m.get("floor_strike")), c - time.time(), spot.get(MARKETS[s][0])))
+                                 fnum(m.get("floor_strike")), c - time.time(), spot.get(MARKETS[s][0] if s in MARKETS else "BTC")))
                     if o + 60 <= now < o + 120 and ya is not None:
                         db.execute("UPDATE mwindows SET yes_open = ? WHERE series = ? AND open_ts = ? AND yes_open IS NULL", (ya, s, o))
                 db.executemany("INSERT OR REPLACE INTO msamples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
                 db.commit()
+                if pipeline:
+                    for r in rows:     # locked pipeline ideas paper-trade these markets (no orders)
+                        try:
+                            pipeline.step_live(db, r[0], r[1], r[2], r[3], r[4], log)
+                        except Exception as e:
+                            log.warning("idea pipeline paper step (%s) failed: %s", LABELS.get(r[0], r[0]), e)
             if now - last_settle >= 60:
                 last_settle = now
                 settle(db, now)
@@ -292,6 +336,10 @@ def backfill(db, stop, log, days=BACKFILL_DAYS):
             time.sleep(0.5)
         time.sleep(0.5)
     log.info("other markets: %d settled windows checked", n)
+    try:
+        backfill_hourly(db, stop, log, since, now)
+    except Exception as e:
+        log.warning("other markets: hourly BTC backfill failed (%s); will retry later", e)
     for coin, product, _pair, _tag in MARKETS.values():   # 2) coin candles, skipping stretches already stored
         for a in range(since, now, 300 * 60):
             if stop.is_set():
@@ -308,18 +356,46 @@ def backfill(db, stop, log, days=BACKFILL_DAYS):
     kalshi_minutes(db, stop, log)                   # 3) Kalshi's minute history
 
 
+def backfill_hourly(db, stop, log, since, now):
+    """Past hours: the settled KXBTCD market whose strike was closest to BTC one minute into the hour."""
+    have = {r[0] for r in db.execute("SELECT close_ts FROM mwindows WHERE series = ?", (HOURLY,))}
+    done = 0
+    for close in range((since // 3600 + 1) * 3600, now - 120, 3600):
+        if stop.is_set() or close in have:
+            continue
+        o = close - 3600
+        px = [r[0] for r in db.execute("SELECT c FROM candles1m WHERE ts = ?", (o,))]   # the minute o..o+60, i.e. BTC at o+60
+        if not px:
+            continue
+        btc = sorted(px)[len(px) // 2]
+        try:
+            m = hourly_atm(close, btc, settled=True)
+        except Exception as e:
+            log.warning("other markets: hourly BTC %s failed (%s); pausing 30 s, retried at the next backfill",
+                        time.strftime("%b %d %H:%M", time.gmtime(close)), e)
+            stop.wait(30)
+            continue
+        if m:
+            upsert_window(db, m, now)
+            db.commit()
+            done += 1
+        stop.wait(2.0)                              # gentle: each reply is ~190 strikes, and live recording shares the limit
+    if done:
+        log.info("other markets: hourly BTC: %d past hours added", done)
+
+
 def history_loop(stop, log):
     stop.wait(90)                                   # let the BTC backfill go first
     last_backfill = 0
     while not stop.is_set():
         db = store.connect()
         try:
+            recent_candles(db, stop, log)           # first: fills the coin prices missed while the recorder was off
             if time.time() - last_backfill >= BACKFILL_EVERY:
                 last_backfill = time.time()
                 backfill(db, stop, log)
             else:
                 kalshi_minutes(db, stop, log)       # windows that settled since
-            recent_candles(db, stop, log)
         except Exception:
             log.exception("other markets: history step failed (continuing)")
         finally:

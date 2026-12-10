@@ -20,11 +20,49 @@ cd ~/btc-dashboard
 | `python3 research/lab.py starters [--final]` | The 5 starter strategies, plus a no-idea baseline |
 | `python3 research/lab.py runs` | Everything tested so far |
 | `python3 research/lab.py improve [--final]` | Stage 2: picks the best starter on train data, tries 27 pre-declared variants, judges them over 4 time periods, then tests the chosen one once |
-| `python3 research/report.py` | **Weekly report** in plain English: recorder uptime and gaps, paper P&L vs expected, your calls vs break-even, standout calibration cells in every market. `--days 14` for another period, `--save` to keep a copy in `research/reports/` |
+| `python3 weekly.py` | **Weekly report** in plain English (run it from `btc-dashboard`): recorder uptime and gaps, paper P&L vs expected, your calls vs break-even, standout calibration cells in every market and what changed since the last report, the idea pipeline, what was learned. Saved to the knowledge log and `research/reports/`. `--days 14` for another period |
+| `python3 research/pipeline.py` | **Idea pipeline**: every idea and where it is. `test` tests new ones on training data, `show IDEA` shows one in full, `add` writes a new one (below) |
+| `python3 research/knowledge.py` | **Knowledge log**: the latest entries. `note "text"` adds your own. Everything is in `research/FINDINGS.md` |
 | `python3 research/model.py status` | Is the learning model trained and trading? If not, says why (from the recorder log). `train` trains it right now |
 | `python3 research/history.py` | Builds `history.db` with all the history Kalshi has (about 2 months, ~25 minutes). Add `--db history.db` to any lab command to use it |
 
 The dashboard's **RESEARCH LAB ↗** button (top left, next to the title) shows the calibration chart and the latest results.
+
+## Idea pipeline: how a new idea gets tested
+
+More ideas means more chances to find an edge, but also more chances to fool yourself: test 20 ideas and one
+will look good by luck. The pipeline keeps it honest:
+
+1. **Write it down first** (`research/ideas.py`, or `pipeline.py add`): the rules, the date, why it might work.
+   The rules get a fingerprint; they can't be changed afterwards. A changed idea is a new idea.
+2. **Test on training data only**: the oldest 70% of each market. For BTC it also stops before the period the
+   lab's holdout tests used. The newest 30% (the holdout) is never read by the pipeline.
+3. **The gate**, the same for every idea, decided before any test: at least 200 trades, a profit after fees,
+   p under 0.05, and profitable in at least 3 of 4 time periods (so one lucky week can't carry it). Trades in the
+   same 15 minutes on different coins count as ONE bet in the luck test, because coins move together.
+4. **Lock and paper-trade**: an idea that passes is locked (a file appears in `research/locked/`) and paper-trades
+   live next to Momentum and the learning model, in every market it covers. At most 5 at a time.
+5. **Verdict at 500 settled paper trades**, like the locked strategies, but stricter: the 0.05 is split between all
+   strategies paper-trading when it was locked (3 strategies → p under 0.017). "Not working" stops it and frees its slot.
+
+The recorder does steps 2–5 by itself every hour. Every test, lock and verdict is written to the knowledge log.
+
+To add an idea (one line):
+
+```
+python3 research/pipeline.py add --id my-idea --name "F My idea" --idea "what it does" --why "why it might work" --up "mins_left <= 3 and yes_ask <= 40 and z >= 0" --down "mins_left <= 3 and no_ask <= 40 and z <= 0" --markets 15m
+```
+
+`--markets`: `15m` (all 15-minute markets), `15m-not-btc`, or a list like `KXETH15M,KXSOL15M`. Then
+`python3 research/pipeline.py test my-idea` (or wait for the recorder). New ideas use the latest 5-second price of
+each minute (the locked strategies keep the slightly older one they were locked with).
+
+## Knowledge log
+
+`research/FINDINGS.md` records everything learned: each test, its result, what worked, what didn't and why. It is
+rewritten from the database (table `findings`) after every backtest, idea test, lock, paper verdict, alert and
+weekly report, so updating the code never loses what your Mac has learned. Don't edit it by hand (it gets
+overwritten); add a note with `python3 research/knowledge.py note "..."`. The Research Lab shows the latest entries.
 
 ## Paper trading, live: two strategies side by side
 

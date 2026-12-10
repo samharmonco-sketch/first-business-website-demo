@@ -334,8 +334,15 @@ def maybe_notify(db, log=None):
     """Called by the recorder every minute: on a NEW alert, log it and show a Mac notification (at most once a day each)."""
     p = payload(db)
     for s in p["strategies"]:
+        v = s.get("verdict") or {}
+        if v.get("label") not in (None, "too early"):    # knowledge log: the verdict, once, when it is decided
+            _learn("verdict", f"{s['short']}: {v['label'].upper()}",
+                   f"{v['text']} The backtest had expected {s['exp_per_trade']:+.2f}¢ per trade. Rules: {s['rule_text']}",
+                   f"verdict:{s['key']}")
         if s.get("status") != "alert":
             continue
+        _learn("alert", f"{s['short']}: live clearly below the backtest", s["message"],
+               f"alert:{s['key']}:{time.strftime('%Y-%m-%d')}")
         row = db.execute("SELECT alerted FROM paper_meta WHERE strategy = ?", (s["key"],)).fetchone()
         if row and row[0] and time.time() - row[0] < 86400:
             continue
@@ -348,3 +355,11 @@ def maybe_notify(db, log=None):
             msg = (s["short"] + ": " + s["message"]).replace('"', "'").replace("⚠ ", "")
             subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "BTC paper trading alert" sound name "Basso"'],
                            timeout=10, check=False)
+
+
+def _learn(kind, title, body, key):
+    try:
+        import knowledge
+        knowledge.record(kind, title, body, key=key)
+    except Exception:
+        pass
